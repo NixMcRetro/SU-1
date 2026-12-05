@@ -25,3 +25,7 @@ Import bank v1 only using the fixed trusted catalogue and manifest URLs; validat
 ## Phase 18 - MIDI Export
 
 SMF format 0, single track, 480 PPQN, tempo/time signature meta events, one cycle with end-of-track at pattern length. Audible MIDI tracks follow mute/solo/zero-level filtering; exact swung event ticks and gates, velocity, channel/program, CC7 level and CC10 pan. Master preview volume is not encoded. Note-offs precede note-ons at equal ticks; reject shared active channels (controller/program conflicts) and overlapping same-pitch events rather than silently change score. Channel 10 GM percussion caveat and omitted populated sample tracks explicitly confirmed. No audio or sample triggers embedded; JSON retains all information. No MIDI import, live sync, or EK-1 code changes. Browser download and independent byte-level parsing tests; actual EK-1 playback remains unverified.
+
+## Phase 19 - Validation Preview
+
+Separate SoundBorb and Pattern Memory controls into four compact desktop panels, two-column intermediate layout, and stacked mobile layout. Voice-cap drops appear in an explicit transport warning, reset on a fresh successful start. Actual analyser sample peak and repeated dense loop tests supplement ordinary playback regression; this is not true-peak or physical-device validation. No change to sample formats, scheduling algorithm, bank resolution or MIDI export.

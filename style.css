@@ -23,3 +23,13 @@
 .track-notice{font-size:11px;line-height:1.4;color:var(--text);margin:0 0 10px;overflow-wrap:anywhere}.track-notice:empty{display:none}.local-audio #loadSample{background:#e0c28e;color:#252e2b}
 
 .bank-controls{border-top:1px solid var(--line);margin-top:10px;padding-top:9px;display:grid;gap:7px;min-width:0}.bank-controls h2{margin:0}.bank-controls #openBank{background:#e0c28e}.bank-controls select{min-width:0}
+
+/* Phase 19: separate equally compact instrument control panels. */
+.control-deck{grid-template-columns:1.15fr 1fr 1fr 1fr;gap:10px}
+.control-deck .bank-controls{margin:0;padding:10px;border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.control-deck .bank-controls .buttons{margin-top:auto}
+.memory #exportMidi{grid-column:1/-1}
+.display{display:flex;flex-direction:column;justify-content:center}
+.voice-warning{font-size:11px;line-height:1.5;color:#ffd292;flex:1 1 100%;font-weight:700}
+@media(max-width:1050px){.control-deck{grid-template-columns:1fr 1fr;gap:10px}.display{grid-column:auto}}
+@media(max-width:440px){.control-deck{grid-template-columns:1fr}}

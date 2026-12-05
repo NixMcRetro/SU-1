@@ -4,7 +4,7 @@
 'use strict';
 const {previewPlan,previewWindow}=globalThis.StepUpExchange;
 const VOICES=32, LOOKAHEAD=.12, MIN_LEAD=.012;
-function createPreview(onState,onPosition,onNotice,resolveSample){
+function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{}){
   let ctx,master,analyser,plan,state='stopped',anchor=0,position=0,frontier=0,timer=null,frame=null,generation=0,volume=.5,dropped=0;
   const voices=new Set();
   function update(next){state=next;onState(next);}
@@ -16,7 +16,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample){
     position=Math.max(position,ctx.currentTime-anchor);generation++;clear();update('paused');onNotice(message);
   }
   function voice(event,when){
-    if(voices.size>=VOICES){dropped++;return;}
+    if(voices.size>=VOICES){dropped++;onDropped(dropped);return;}
     const source=event.asset?ctx.createBufferSource():ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
     const v={source,amp,pan};voices.add(v);
     if(event.asset)source.buffer=event.asset.buffer;else{source.type='triangle';source.frequency.value=440*2**((event.note-69)/12);}
@@ -48,7 +48,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample){
     if(state==='playing'||state==='starting')return;
     const resume=state==='paused';const token=++generation;update('starting');
     try{
-      if(!resume){plan=previewPlan(pattern,resolveSample);position=0;if(!plan.events.length)throw Error('Add an unmuted MIDI or sample step before playing.');dropped=0;}
+      if(!resume){plan=previewPlan(pattern,resolveSample);position=0;if(!plan.events.length)throw Error('Add an unmuted MIDI or sample step before playing.');dropped=0;onDropped(0);}
       ensureContext();
       await ctx.resume();if(token!==generation)return;if(ctx.state!=='running')throw Error('Audio is blocked; press Play again.');
       anchor=ctx.currentTime+.06-position;frontier=position;update('playing');pump();timer=setInterval(pump,25);paint();onNotice('Playing sequence. MIDI notes use generic preview tones; samples use attached local or SoundBorb audio.');
@@ -56,7 +56,8 @@ function createPreview(onState,onPosition,onNotice,resolveSample){
   }
   function setVolume(n){volume=Math.max(0,Math.min(1,n));if(master)master.gain.setTargetAtTime(volume,ctx.currentTime,.01);}
   function rms(){if(!analyser)return 0;const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length);}
-  return Object.freeze({play,pause,stop,setVolume,rms,decode,get state(){return state;},get dropped(){return dropped;},get time(){return ctx?.currentTime||0;}});
+  function peak(){if(!analyser)return 0;const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);return a.reduce((m,x)=>Math.max(m,Math.abs(x)),0);}
+  return Object.freeze({play,pause,stop,setVolume,rms,peak,decode,get state(){return state;},get dropped(){return dropped;},get time(){return ctx?.currentTime||0;}});
 }
 globalThis.StepUpPreview=Object.freeze({createPreview});
 })();

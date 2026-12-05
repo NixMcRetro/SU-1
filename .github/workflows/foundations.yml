@@ -39,3 +39,15 @@ jobs:
           name: SU-1-interface-screenshots
           path: artifacts/*.png
           if-no-files-found: warn
+      - name: Build exact tested offline archive
+        run: |
+          mkdir -p package
+          git archive --format=zip --prefix=StepUp-SU-1/ HEAD > package/SU-1-offline.zip
+          unzip -t package/SU-1-offline.zip
+          (cd package && sha256sum SU-1-offline.zip > SU-1-offline.zip.sha256 && sha256sum -c SU-1-offline.zip.sha256)
+          python3 scripts/verify-package.py package/SU-1-offline.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SU-1-tested-offline-package
+          path: package/
+          if-no-files-found: error

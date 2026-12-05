@@ -117,7 +117,7 @@
     $('lcdMode').textContent={stopped:'STOP',starting:'WAIT',playing:'PLAY',paused:'PAUSE'}[state];
     $('play').disabled=state==='playing'||state==='starting';$('play').textContent=state==='paused'?'▶ RESUME':'▶ PLAY';$('pause').disabled=state!=='playing';$('stop').disabled=state==='stopped';
     render();
-  },paintStep,say,resolveAudio);
+  },paintStep,say,resolveAudio,count=>{const warning=$('voiceWarning');warning.hidden=count===0;warning.textContent=count?`VOICE LIMIT: ${count} event${count===1?'':'s'} skipped. Reduce overlapping notes or sample tails.`:'';});
   $('loadSample').addEventListener('click',()=>{if(!loading&&preview.state==='stopped'&&current()){pickerTarget={revision,selected,id:current().id};$('sampleFile').click();}});
   $('sampleFile').addEventListener('change',async e=>{
     const f=e.target.files[0];e.target.value='';const target=pickerTarget;pickerTarget=null;const t=current();
@@ -164,6 +164,6 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause('Playback paused while hidden. Press Play to resume.');});
   window.addEventListener('pagehide',()=>preview.stop());
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
-  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},rms:()=>preview.rms()});
+  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},rms:()=>preview.rms(),peak:()=>preview.peak()});
   render();
 })();
