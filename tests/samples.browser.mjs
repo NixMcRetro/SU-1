@@ -28,7 +28,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.025,null,{timeout:15000});await page.waitForFunction(()=>Number(document.querySelector('#outputMeter').value)>.4);const t=await page.evaluate(()=>StepUpDiagnostics.time);await page.waitForFunction(t=>StepUpDiagnostics.time>t+.1,t);
  await page.screenshot({path:`artifacts/su1-${name}-${width}-sample.png`,fullPage:true});assert(await page.locator('#loadSample').isDisabled());await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&StepUpDiagnostics.rms()<.00001);
  await page.locator('#unloadSample').click();assert.equal(await page.evaluate(()=>StepUpDiagnostics.assetBytes),0);await page.locator('#sampleFile').setInputFiles({name:'wrong.wav',mimeType:'audio/wav',buffer:Buffer.from([1,2,3])});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('does not match'));assert.equal(await page.evaluate(()=>StepUpDiagnostics.assetBytes),0);
- await page.locator('#sampleFile').setInputFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});await page.waitForFunction(()=>StepUpDiagnostics.assetBytes>0);await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001);await page.locator('#stop').click();
+ await page.locator('#sampleFile').setInputFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});await page.waitForFunction(()=>StepUpDiagnostics.assetBytes>0);await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001);await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&StepUpDiagnostics.rms()<.00001);
  // A long sample triggered on the final step must play through the loop
  // boundary. Check late signal and subsequent silence, not just onset.
  const long=wav(1.2),longHash=createHash('sha256').update(long).digest('hex');
@@ -39,17 +39,16 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  await page.waitForFunction(()=>document.querySelector('#sampleStatus').textContent.includes('tail.wav'));
  await page.locator('#master').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.locator('#play').click();
- await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.025,null,{timeout:10000});
- const onset=await page.evaluate(()=>StepUpDiagnostics.time);
+ await page.waitForFunction(()=>StepUpDiagnostics.state==='playing');
+ // Measure from the actual sequence clock, not residual analyser data.
+ const onset=1.875;
  // Sample duration is 1.2 s; the step is 125 ms and loop wraps 125 ms after trigger.
  // Poll at several late points to catch premature gating or loop truncation.
- for(const offset of [.35,.65,.9]){
-   const reading=await page.evaluate(async target=>{while(StepUpDiagnostics.time<target&&StepUpDiagnostics.state==='playing')await new Promise(r=>setTimeout(r,8));return {time:StepUpDiagnostics.time,rms:StepUpDiagnostics.rms(),state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped};},onset+offset);
+ for(const offset of [-.5,.1,.35,.65,.9,1.45]){
+   const reading=await page.evaluate(async target=>{const deadline=performance.now()+10000;while(StepUpDiagnostics.elapsed<target&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline)await new Promise(r=>setTimeout(r,8));return {elapsed:StepUpDiagnostics.elapsed,time:StepUpDiagnostics.time,rms:StepUpDiagnostics.rms(),state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped};},onset+offset);
    console.log('Tail reading',name,width,offset,JSON.stringify(reading));
-   assert(reading.state==='playing'&&reading.rms>.025,`sample tail missing at ${offset}s: ${JSON.stringify(reading)}`);
+   assert(reading.state==='playing'&&Math.abs(reading.elapsed-onset-offset)<.15,`clock measurement missed: ${JSON.stringify(reading)}`);assert(offset<0||offset>1.2?reading.rms<.00001:reading.rms>.025,`unexpected sample level at ${offset}s: ${JSON.stringify(reading)}`);
  }
- await page.waitForFunction(t=>StepUpDiagnostics.time>=t,onset+1.45);
- assert(await page.evaluate(()=>StepUpDiagnostics.rms())<.00001,'sample should end naturally before next trigger');
  assert.equal(await page.evaluate(()=>StepUpDiagnostics.dropped),0);
  await page.locator('#stop').click();
  await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&StepUpDiagnostics.rms()<.00001);

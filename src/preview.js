@@ -79,7 +79,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{
   function setVolume(n){volume=Math.max(0,Math.min(1,n));if(master)master.gain.setTargetAtTime(volume,ctx.currentTime,.01);}
   function rms(){if(!analyser)return 0;const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length);}
   function peak(){if(!analyser)return 0;const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);return a.reduce((m,x)=>Math.max(m,Math.abs(x)),0);}
-  return Object.freeze({play,pause,stop,setVolume,rms,peak,decode,get state(){return state;},get dropped(){return dropped;},get time(){return ctx?.currentTime||0;}});
+  return Object.freeze({play,pause,stop,setVolume,rms,peak,decode,get state(){return state;},get dropped(){return dropped;},get time(){return ctx?.currentTime||0;},get elapsed(){return state==='playing'?ctx.currentTime-anchor:position;}});
 }
 globalThis.StepUpPreview=Object.freeze({createPreview,mixPlan});
 })();

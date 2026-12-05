@@ -166,6 +166,6 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause('Playback paused while hidden. Press Play to resume.');});
   window.addEventListener('pagehide',()=>preview.stop());
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
-  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
+  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
   render();
 })();
