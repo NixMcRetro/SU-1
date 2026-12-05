@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node scripts/build-exchange.mjs --check && node --test tests/*.test.mjs",
     "build": "node scripts/build-exchange.mjs",
-    "test:browser": "node tests/interface.browser.mjs && node tests/preview.browser.mjs && node tests/samples.browser.mjs"
+    "test:browser": "node tests/interface.browser.mjs && node tests/preview.browser.mjs && node tests/samples.browser.mjs && node tests/borb.browser.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"

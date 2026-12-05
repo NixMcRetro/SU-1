@@ -134,7 +134,7 @@
   $('openBank').addEventListener('click',()=>{if(!loading&&preview.state==='stopped'){bankTarget=revision;$('bankFile').click();}});
   async function loadBorb(file){
     if(loading||preview.state!=='stopped')return;
-    if(file&&bankTarget!==null&&bankTarget!==revision){say('Pattern changed while the bank picker was open. Try again.');return;}
+    const target=bankTarget;bankTarget=null;if(file&&target!==null&&target!==revision){say('Pattern changed while the bank picker was open. Try again.');return;}
     if(file&&!ask('Open this SoundBorb bank? This replaces all 12 tracks and clears their events, retaining tempo, length and swing. Save the current pattern first if needed.'))return;
     loading=true;render();say('Loading approved SoundBorb audio…');
     try{
