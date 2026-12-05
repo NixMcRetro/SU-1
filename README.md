@@ -2,14 +2,12 @@
 
 A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
-Phase 15 playback preview (0.3.0). Open `index.html` directly to edit a 12-track pattern with up to 64 steps. Timing, step pages, track settings, examples, validated JSON save/load, and a basic audible MIDI-note preview are implemented. No real sample loading, MIDI export, or live synchronisation yet. Sample references are not audio assets.
+Development preview 0.4.1. Open `index.html` directly. Edit 12 tracks and 16-step pages (up to 64 steps), change tempo/swing, and save or open validated JSON patterns. Press EXAMPLE and PLAY for generic triangle-wave MIDI notes, not General MIDI instruments.
 
-Run `npm test` using Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm install`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`). `npm run build` regenerates the checked-in classic script from the exchange module, so the prototype opens without a server.
+To use local audio, select a track and press the always-visible OPEN AUDIO button. Successful loading automatically sets a MIDI or SoundBorb track to Local sample. Populated tracks require explicit confirmation before source conversion: timing and velocity remain, but MIDI pitch and gate information is discarded when converting to samples. Cancelling or failed attachment leaves the pattern intact. Stop playback before editing or loading. Audio files remain on the device. Pattern JSON stores the ID and SHA-256, not the sound; reattach matching audio after reopening in a new session. Files are limited to 16 MiB encoded, 30 seconds decoded, mono/stereo, and a shared 64 MiB decoded-memory budget. Unresolved samples are reported, never silently substituted. SoundBorb bank import, MIDI export and live sync are future work. The audio preview is intentionally conservative in level and limited to 32 scheduled/active voices and 512 audible events per pattern. Pause does not retrigger interrupted notes. No published release yet.
 
-Planned hosted location: https://mcretro.net/homepages/su-1/ (not yet deployed).
+Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm install`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`). `npm run build` regenerates the classic-script exchange API.
 
-See [the proposed exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md). Licence: GNU GPL v3.0 (GPL-3.0-only). See LICENSE in the repository.
+Planned home: https://mcretro.net/homepages/su-1/ (not deployed).
 
-## Phase 15 - Playback Preview
-
-Press EXAMPLE and PLAY for a generic triangle-wave MIDI-note preview. It is not a General MIDI sound bank. Play/Pause/Resume/Stop and master volume work; stop before editing the pattern, timing or track mixer. Audible sample tracks must be muted until sample playback is implemented. Pause/resume retains score position but does not retrigger interrupted notes. The lookahead uses absolute cycle positions and skips late events rather than playing a burst. Audio pauses when the page is hidden or the context is interrupted. The preview has a 32-voice cap and a 512-audible-event limit; this is not the final sample/MIDI engine. Browser timing and actual audible output remain subject to validation.
+See [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md). GNU GPL v3.0 (GPL-3.0-only); see LICENSE.

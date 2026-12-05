@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+import assert from 'node:assert/strict';
+import {chromium,firefox,webkit} from 'playwright';
+import {mkdirSync,readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+mkdirSync('artifacts',{recursive:true});
+function wav(){const rate=48000,n=rate/5,b=Buffer.alloc(44+n*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);for(let i=0;i<n;i++)b.writeInt16LE(Math.round(18000*Math.sin(2*Math.PI*440*i/rate)),44+i*2);return b;}
+const bytes=wav(),sha=createHash('sha256').update(bytes).digest('hex');
+for(const [name,type] of Object.entries({chromium,firefox,webkit})){
+ const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
+ try{for(const width of [1280,390]){
+ const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
+ await page.goto(new URL('../index.html',import.meta.url).href);
+ assert(await page.locator('#loadSample').isVisible());
+ await page.locator('#example').click();
+ const before=await page.locator('#lcdEvents').innerText();
+ accept=false;await page.locator('#type').selectOption('local');assert.equal(await page.locator('#type').inputValue(),'midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
+ accept=true;await page.locator('#type').selectOption('local');assert.equal(await page.locator('#type').inputValue(),'local');assert.equal(await page.locator('#lcdEvents').innerText(),before);
+ await page.locator('#type').selectOption('midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
+ await page.locator('#sampleFile').setInputFiles({name:'invalid.wav',mimeType:'audio/wav',buffer:Buffer.from([1,2,3])});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Could not attach'));assert.equal(await page.locator('#type').inputValue(),'midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
+ await page.locator('#sampleFile').setInputFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});await page.waitForFunction(()=>document.querySelector('#type').value==='local'&&document.querySelector('#sampleStatus').textContent.includes('attached'));assert.equal(await page.locator('#lcdEvents').innerText(),before);
+ const demoDownload=page.waitForEvent('download');await page.locator('#save').click();const demo=JSON.parse(readFileSync(await (await demoDownload).path(),'utf8'));assert.deepEqual(demo.tracks[0].events,[0,480,960,1440].map(tick=>({tick,velocity:100})));assert.equal(demo.tracks[0].sample.sha256,sha);
+ await page.reload();assert(await page.locator('#loadSample').isVisible());await page.locator('#type').selectOption('local');await page.locator('.step').first().click();
+ await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&document.querySelector('#status').textContent.includes('Unresolved sample'));
+ const chooser=page.waitForEvent('filechooser');await page.locator('#loadSample').click();await (await chooser).setFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});
+ await page.waitForFunction(()=>StepUpDiagnostics.assetBytes>0&&document.querySelector('#sampleStatus').textContent.includes('attached'));
+ const saved=page.waitForEvent('download');await page.locator('#save').click();const p=JSON.parse(readFileSync(await (await saved).path(),'utf8'));assert.equal(p.tracks[0].sample.sha256,sha);
+ await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001,null,{timeout:15000});const t=await page.evaluate(()=>StepUpDiagnostics.time);await page.waitForFunction(t=>StepUpDiagnostics.time>t+.1,t);
+ await page.screenshot({path:`artifacts/su1-${name}-${width}-sample.png`,fullPage:true});assert(await page.locator('#loadSample').isDisabled());await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&StepUpDiagnostics.rms()<.00001);
+ await page.locator('#unloadSample').click();assert.equal(await page.evaluate(()=>StepUpDiagnostics.assetBytes),0);await page.locator('#sampleFile').setInputFiles({name:'wrong.wav',mimeType:'audio/wav',buffer:Buffer.from([1,2,3])});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('does not match'));assert.equal(await page.evaluate(()=>StepUpDiagnostics.assetBytes),0);
+ await page.locator('#sampleFile').setInputFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});await page.waitForFunction(()=>StepUpDiagnostics.assetBytes>0);await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001);await page.locator('#stop').click();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);await page.close();console.log('PASS',name,width,'local WAV chooser, digest, unresolved/mismatched reference rejection, audible sample, unload/reload and stop');
+ }}finally{await browser.close();}
+}
