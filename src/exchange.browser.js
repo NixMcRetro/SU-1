@@ -80,16 +80,21 @@ function resolveSoundBorbReferences(pattern,approvedIds){
   return pattern;
 }
 
-// Phase 15 preview timing. Input is a validated pattern; sample playback is
-// explicitly deferred. All times are relative to a single audio-clock anchor.
-function previewPlan(pattern) {
+// Input is a validated pattern. Resolve audible samples against an explicit
+// local asset store; never fetch or silently omit an unresolved reference.
+function previewPlan(pattern, resolveSample = () => null) {
   const secondsPerTick=60/(pattern.tempo*pattern.ppqn);
   const solo=pattern.tracks.some(t=>t.solo);
   const events=[];
   for(const t of pattern.tracks){
     if(t.mute||(solo&&!t.solo)||t.gain===0)continue;
-    if(t.type==='sample'&&t.events.length)throw new Error('Audible sample tracks require the sample engine. Mute them to preview MIDI notes.');
-    for(const e of t.events)events.push({time:playbackTick(e.tick,pattern.stepTicks,pattern.swing)*secondsPerTick,duration:e.gateTicks*secondsPerTick,note:e.note,velocity:e.velocity,gain:t.gain,pan:t.pan});
+    if(!t.events.length)continue;
+    let asset=null;
+    if(t.type==='sample'){
+      asset=resolveSample(t.sample);
+      if(!asset||!Number.isFinite(asset.duration)||asset.duration<=0||asset.duration>30)throw new Error(`Unresolved sample on ${t.name}: ${t.sample.id}. Load the matching audio or mute the track.`);
+    }
+    for(const e of t.events)events.push({time:playbackTick(e.tick,pattern.stepTicks,pattern.swing)*secondsPerTick,duration:asset?asset.duration:e.gateTicks*secondsPerTick,...(asset?{asset}:{note:e.note}),velocity:e.velocity,gain:t.gain,pan:t.pan});
   }
   events.sort((a,b)=>a.time-b.time);
   if(events.length>512)throw new Error('Preview supports at most 512 audible events per pattern.');
