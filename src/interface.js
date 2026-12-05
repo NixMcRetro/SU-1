@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+(function(){
+  'use strict';
+  const {importPattern,LIMITS}=globalThis.StepUpExchange;
+  const $=id=>document.getElementById(id);
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const valid=value=>importPattern(JSON.stringify(value));
+  const pad=n=>String(n).padStart(2,'0');
+  const track=(i,id=`t${i+1}`)=>({id,name:`Track ${pad(i+1)}`,type:'midi',channel:i+1,program:0,gain:.8,pan:0,mute:false,solo:false,events:[]});
+  const blank=()=>valid({format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:0,tracks:Array.from({length:12},(_,i)=>track(i))});
+  const example=()=>{const p=blank();const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13],[],[],[],[]];const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];p.tracks.forEach((t,i)=>{t.name=names[i]||t.name;t.events=beats[i].map(s=>({tick:s*120,velocity:100,note:36+i*5,gateTicks:60}));});return valid(p);};
+  let pattern=blank(),selected=0,page=0,revision=0;
+  const noteChoices=new Map();
+  const say=text=>{$('status').textContent=text;};
+  const current=()=>pattern.tracks[selected];
+  const count=()=>pattern.lengthTicks/pattern.stepTicks;
+  const total=()=>pattern.tracks.reduce((n,t)=>n+t.events.length,0);
+  const fmtPan=n=>n===0?'C':`${Math.round(Math.abs(n)*1000)/10}% ${n<0?'L':'R'}`;
+  function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
+  function focusKey(key){if(key){const target=[...$('matrix').querySelectorAll('button')].find(b=>b.dataset.focus===key);target?.focus({preventScroll:true});}}
+  function mutate(fn,message,focus){
+    try{const p=copy(pattern);fn(p);pattern=valid(p);revision++;render(focus);say(message);return true;}
+    catch(error){render(focus);say(`Not changed: ${error.message}`);return false;}
+  }
+  function replace(p,message){pattern=valid(p);page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
+  function ask(message){return revision===0||window.confirm(message);}
+  function appendTrack(){if(pattern.tracks.length>=LIMITS.tracks)return;const i=pattern.tracks.length;let n=1;while(pattern.tracks.some(t=>t.id===`t${n}`))n++;if(mutate(p=>p.tracks.push(track(i,`t${n}`)),'Track added.')){selected=i;render(`track-${i}`);}}
+  function chooseTrack(i){selected=i;render(`track-${i}`);say(`Editing ${current().name}.`);}
+  function toggle(i,s){const t=pattern.tracks[i],tick=s*120,events=t.events.filter(e=>e.tick>=tick&&e.tick<tick+120);const focus=`step-${i}-${s}`;
+    if(events.length&&(events.length>1||events[0].tick!==tick)&&!window.confirm(`Remove all ${events.length} events in step ${s+1} of ${t.name}?`))return;
+    selected=i;
+    mutate(p=>{const tr=p.tracks[i];if(events.length)tr.events=tr.events.filter(e=>e.tick<tick||e.tick>=tick+120);else tr.events.push({tick,velocity:100,...(tr.type==='midi'?{note:noteChoices.get(tr.id)??60,gateTicks:60}:{})});},`${t.name}: step ${s+1} ${events.length?'cleared':'added'}.`,focus);
+  }
+  function matrix(){const table=$('matrix');
+    // Keep button nodes stable across edits, so blur/change cannot discard a click
+    // on the matrix and keyboard focus survives updating a step.
+    if(!table.tHead){const header=table.createTHead(),row=header.insertRow();const name=el('th','TRACK / SOURCE');name.scope='col';row.append(name);
+      for(let j=0;j<16;j++){const h=el('th',undefined,j%4===0?'beat':'');h.scope='col';row.append(h);}
+      const body=table.createTBody();for(let i=0;i<12;i++){const tr=body.insertRow(),th=el('th',undefined,'track-cell');th.scope='row';const select=el('button',undefined,'track-select');select.type='button';select.dataset.focus=`track-${i}`;select.append(el('span',pad(i+1),'track-num'),el('span',undefined,'track-title'),el('span',undefined,'track-badge'));select.addEventListener('click',()=>pattern.tracks[i]?chooseTrack(i):appendTrack());th.append(select);tr.append(th);
+        for(let j=0;j<16;j++){const td=tr.insertCell();if(j%4===0)td.className='beat';const b=el('button',undefined,'step');b.type='button';b.dataset.track=String(i);b.addEventListener('click',()=>toggle(i,Number(b.dataset.step)));td.append(b);}}
+    }
+    for(let j=0;j<16;j++)table.tHead.rows[0].cells[j+1].textContent=pad(page*16+j+1);
+    for(let i=0;i<12;i++){const tr=table.tBodies[0].rows[i],t=pattern.tracks[i],select=tr.cells[0].firstElementChild;select.querySelector('.track-title').textContent=t?t.name:'Empty track';select.querySelector('.track-badge').textContent=t?(t.mute?'M':t.solo?'S':t.type==='midi'?'MID':'SMP'):'+';select.setAttribute('aria-label',t?`Select track ${i+1}: ${t.name}`:`Add track ${i+1}`);select.setAttribute('aria-pressed',String(Boolean(t&&i===selected)));select.disabled=!t&&i!==pattern.tracks.length;
+      for(let j=0;j<16;j++){const s=page*16+j,tick=s*120,b=tr.cells[j+1].firstElementChild,n=t?t.events.filter(e=>e.tick>=tick&&e.tick<tick+120).length:0;b.dataset.step=String(s);b.dataset.focus=`step-${i}-${s}`;b.textContent=n>1?String(n):'';b.disabled=!t||s>=count();b.setAttribute('aria-pressed',String(n>0));b.setAttribute('aria-label',`Track ${i+1}${t?': '+t.name:''}, step ${s+1}, ${n} ${n===1?'event':'events'}`);}
+    }
+  }
+  function trackControls(){const t=current();$('trackHeading').firstChild.nodeValue=t?`TRACK ${pad(selected+1)} `:'NO TRACK ';$('trackTypeLabel').textContent=t?(t.type==='midi'?'MIDI':'SAMPLE'):'EMPTY';const controls=$('trackHeading').closest('section').querySelector('.track-controls');controls.querySelectorAll('input,button,select').forEach(x=>x.disabled=!t);if(!t)return;
+    $('trackName').value=t.name;$('type').value=t.type==='midi'?'midi':t.sample.source;$('midiFields').hidden=t.type!=='midi';$('sampleFields').hidden=t.type!=='sample';
+    if(t.type==='midi'){$('channel').value=t.channel;$('program').value=t.program;$('note').value=noteChoices.get(t.id)??60;}else{$('sampleId').value=t.sample.id;$('profileField').hidden=t.sample.source!=='soundborb';$('profile').value=t.sample.profile||'original';}
+    $('gain').value=t.gain*100;$('gainValue').textContent=`${Math.round(t.gain*1000)/10}%`;$('pan').value=t.pan*100;$('panValue').textContent=fmtPan(t.pan);$('mute').setAttribute('aria-pressed',String(t.mute));$('solo').setAttribute('aria-pressed',String(t.solo));
+  }
+  function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));$('tempo').value=pattern.tempo;$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}–${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();focusKey(focus);}
+  function bindNumber(id,fn,message){$(id).addEventListener('change',e=>{const value=e.target.valueAsNumber;mutate(p=>fn(p,value),message);});}
+  const editTrack=(fn,message)=>mutate(p=>fn(p.tracks[selected]),message);
+  bindNumber('tempo',(p,n)=>p.tempo=n,'Tempo updated.');bindNumber('length',(p,n)=>p.lengthTicks=n*120,'Pattern length updated.');
+  $('swing').addEventListener('input',e=>$('swingValue').textContent=`${e.target.value}%`);$('swing').addEventListener('change',e=>mutate(p=>p.swing=Number(e.target.value)/100,'Swing updated.'));
+  $('trackName').addEventListener('change',e=>editTrack(t=>t.name=e.target.value,'Track name updated.'));
+  $('type').addEventListener('change',e=>{const type=e.target.value;if(current().events.length){render();say('Not changed: clear this track’s steps before changing its source type.');return;}editTrack(t=>{delete t.sample;delete t.channel;delete t.program;if(type==='midi'){t.type='midi';t.channel=selected+1;t.program=0;}else{t.type='sample';t.sample={source:type,id:`sample-${t.id}`,...(type==='soundborb'?{profile:'original'}:{})};}},'Source type updated. Sample references do not load audio yet.');});
+  bindNumber('channel',(p,n)=>p.tracks[selected].channel=n,'MIDI channel updated.');bindNumber('program',(p,n)=>p.tracks[selected].program=n,'MIDI program updated.');
+  $('note').addEventListener('change',e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=0&&n<=127){noteChoices.set(current().id,n);say('New step note updated. Existing notes unchanged.');}else{render();say('Not changed: note must be an integer from 0 to 127.');}});
+  $('sampleId').addEventListener('change',e=>editTrack(t=>{if(t.sample.id!==e.target.value){delete t.sample.sha256;t.sample.id=e.target.value;}},'Sample reference updated. Audio is not loaded.'));
+  $('profile').addEventListener('change',e=>editTrack(t=>t.sample.profile=e.target.value,'Sample profile updated.'));
+  for(const id of ['gain','pan']){$(id).addEventListener('input',e=>$(id+'Value').textContent=id==='gain'?`${e.target.value}%`:fmtPan(Number(e.target.value)/100));$(id).addEventListener('change',e=>editTrack(t=>t[id]=Number(e.target.value)/100,`${id==='gain'?'Level':'Pan'} updated.`));}
+  for(const id of ['mute','solo'])$(id).addEventListener('click',()=>editTrack(t=>t[id]=!t[id],`${id==='mute'?'Mute':'Solo'} updated.`));
+  $('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
+  $('example').addEventListener('click',()=>{if(ask('Replace the current pattern with the example?'))replace(example(),'Example loaded. MIDI sketch only; no audio playback.');});
+  $('clear').addEventListener('click',()=>{if(ask('Clear every step in this pattern? Track settings will be retained.'))mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.');});
+  $('open').addEventListener('click',()=> $('file').click());
+  $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision)throw Error('Pattern was edited while the file was opening; try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});
+  $('save').addEventListener('click',()=>{try{const p=valid(pattern),blob=new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='SU-1-pattern.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);say('Pattern download requested. Sample references only; audio is not included.');}catch(error){say(`Could not save pattern: ${error.message}`);}});
+  $('matrix').addEventListener('keydown',e=>{const b=e.target;if(!b.matches('.step')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const i=Number(b.dataset.track)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),s=Number(b.dataset.step)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);const target=$('matrix').querySelector(`[data-track="${i}"][data-step="${s}"]`);e.preventDefault();if(target&&!target.disabled)target.focus();});
+  render();
+})();
