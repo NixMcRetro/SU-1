@@ -94,10 +94,21 @@
   $('open').addEventListener('click',()=> $('file').click());
   $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision||preview.state!=='stopped'||loading)throw Error('Pattern or transport changed while the file was opening; stop and try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});
   $('save').addEventListener('click',()=>{try{const p=valid(pattern),blob=new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='SU-1-pattern.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);say('Pattern download requested. Sample references only; audio is not included.');}catch(error){say(`Could not save pattern: ${error.message}`);}});
+  $('exportMidi').addEventListener('click',()=>{
+    try{
+      const result=StepUpMidi.exportMidi(pattern);
+      const warnings=[];
+      if(result.omitted)warnings.push(result.omitted+' populated sample track(s) will not be included in the MIDI file.');
+      if(result.percussion)warnings.push('Channel 10 may be rendered as percussion by General MIDI players.');
+      if(warnings.length&&!window.confirm(warnings.join(' ')+' Export MIDI notes only?')){say('MIDI export cancelled. Pattern unchanged.');return;}
+      const url=URL.createObjectURL(new Blob([result.bytes],{type:'audio/midi'})),a=el('a');a.href=url;a.download='SU-1-pattern.mid';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      say('MIDI download requested: '+result.notes+' notes, one pattern cycle. Samples remain in the pattern.');
+    }catch(error){say('Could not export MIDI: '+error.message);}
+  });
   $('matrix').addEventListener('keydown',e=>{const b=e.target;if(!b.matches('.step')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const i=Number(b.dataset.track)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),s=Number(b.dataset.step)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);const target=$('matrix').querySelector(`[data-track="${i}"][data-step="${s}"]`);e.preventDefault();if(target&&!target.disabled)target.focus();});
   function lockEditor(){
     const locked=preview.state!=='stopped'||loading;
-    $('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
+    $('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
     for(const id of ['tempo','swing','length','example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
     if(locked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
