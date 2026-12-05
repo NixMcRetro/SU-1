@@ -16,7 +16,7 @@ function catalogue(manifest,tags){
     ids.add(id);numbers.add(tag.number);
     if(tag.disposition==='exclude'){require(!tag.categories.length,'Excluded recording has categories');continue;}
     require(tag.categories.length>0&&clip.src==='audio/'+id+'.mp3'&&Number.isFinite(clip.duration)&&clip.duration>0&&clip.duration<=30,'Invalid approved recording');
-    approved.set(id,{id,number:tag.number,name:('#'+String(tag.number).padStart(3,'0')+' - '+tag.categories.join(' / ')).slice(0,80)});
+    approved.set(id,{id,number:tag.number,duration:clip.duration,name:('#'+String(tag.number).padStart(3,'0')+' - '+tag.categories.join(' / ')).slice(0,80)});
   }
   require(approved.size>0,'No approved recordings');
   return approved;
@@ -37,7 +37,7 @@ function bankPattern(pattern,bank,approved,profile){
 }
 async function bytes(address,limit,signal){
   const r=await fetch(address,{signal,redirect:'error',credentials:'omit',cache:'no-cache'});
-  require(r.ok,'SoundBorb request failed ('+r.status+').');
+  require(r.status===200,'Expected a complete SoundBorb response (HTTP 200); received '+r.status+'.');
   const reader=r.body?.getReader();require(reader,'Streaming download unavailable');
   let size=0;const chunks=[];
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;require(size<=limit,'SoundBorb response exceeds size limit');chunks.push(value);}}catch(e){await reader.cancel().catch(()=>{});throw e;}
@@ -62,6 +62,8 @@ async function prepare({text,pattern,profile,decode,localBytes}){
       require(globalThis.crypto?.subtle,'SHA-256 unavailable');
       const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
       const buffer=await decode(raw);
+      const expected=approved.get(ref.id).duration;
+      require(Number.isFinite(buffer.duration)&&Math.abs(buffer.duration-expected)<=Math.max(.12,expected*.04),'Decoded recording '+ref.id+' has '+buffer.duration.toFixed(2)+' s, expected about '+expected.toFixed(2)+' s. Audio may be incomplete.');
       store.add(key(ref),digest,approved.get(ref.id).name,buffer,StepUpAssets.MAX_MEMORY-localBytes);
     }
     return {pattern:next,store,count:refs.length};

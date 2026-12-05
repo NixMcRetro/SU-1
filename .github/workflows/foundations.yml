@@ -32,10 +32,29 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=su1_test
           pactl set-default-sink su1_test
+      - name: Fetch exact reported SoundBorb recording for regression
+        run: |
+          mkdir -p /tmp/su1-fixtures
+          curl --fail --silent --show-error --location --max-time 45 https://raw.githubusercontent.com/NixMcRetro/McRetro.net/fe4df7d2759f3c6f5672fa1d56bdc40fcf5cac6a/chirp/soundborb/audio/chirperzz-048.mp3 -o /tmp/su1-fixtures/chirperzz-048.mp3
+          test "$(git hash-object /tmp/su1-fixtures/chirperzz-048.mp3)" = 8ce99797dbb39a992e7056eec2e39477f0ac43ba
       - run: npm run test:browser
+        env:
+          SU1_REAL_MP3: /tmp/su1-fixtures/chirperzz-048.mp3
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: SU-1-interface-screenshots
           path: artifacts/*.png
           if-no-files-found: warn
+      - name: Build exact tested offline archive
+        run: |
+          mkdir -p package
+          git archive --format=zip --prefix=StepUp-SU-1/ HEAD > package/SU-1-offline.zip
+          unzip -t package/SU-1-offline.zip
+          (cd package && sha256sum SU-1-offline.zip > SU-1-offline.zip.sha256 && sha256sum -c SU-1-offline.zip.sha256)
+          python3 scripts/verify-package.py package/SU-1-offline.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SU-1-tested-offline-package
+          path: package/
+          if-no-files-found: error

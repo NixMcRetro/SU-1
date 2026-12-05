@@ -23,3 +23,56 @@
 .track-notice{font-size:11px;line-height:1.4;color:var(--text);margin:0 0 10px;overflow-wrap:anywhere}.track-notice:empty{display:none}.local-audio #loadSample{background:#e0c28e;color:#252e2b}
 
 .bank-controls{border-top:1px solid var(--line);margin-top:10px;padding-top:9px;display:grid;gap:7px;min-width:0}.bank-controls h2{margin:0}.bank-controls #openBank{background:#e0c28e}.bank-controls select{min-width:0}
+
+/* Phase 19: separate equally compact instrument control panels. */
+.control-deck{grid-template-columns:1.15fr 1fr 1fr 1fr;gap:10px}
+.control-deck .bank-controls{margin:0;padding:10px;border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.control-deck .bank-controls .buttons{margin-top:auto}
+.memory #exportMidi{grid-column:1/-1}
+.display{display:flex;flex-direction:column;justify-content:center}
+.voice-warning{font-size:11px;line-height:1.5;color:#ffd292;flex:1 1 100%;font-weight:700}
+@media(max-width:1050px){.control-deck{grid-template-columns:1fr 1fr;gap:10px}.display{grid-column:auto}}
+@media(max-width:440px){.control-deck{grid-template-columns:1fr}}
+
+/* Hardware faceplate: one continuous chassis, printed legends and square keys. */
+:root{--body:#393b39;--plate:#303230;--panel:#303230;--line:#777871;--text:#eeeee5;--muted:#c3c4b9;--button:#d4d2c5;--on:#e6a746;--accent:#dbaa66;font-family:Arial,Helvetica,sans-serif}
+@media(prefers-color-scheme:dark){:root{--body:#393b39;--plate:#303230}}
+.instrument{max-width:1320px}
+.nameplate{border-radius:3px 3px 0 0;padding:16px 20px;border-bottom:2px solid #131514}
+.brand h1{font-weight:700;letter-spacing:-.035em}.brand h1 span{font-size:.95em;color:#e5b56e}
+.brand p{font-size:11px;font-weight:400;letter-spacing:.07em}.version{font:normal 11px/1.4 Arial,sans-serif;letter-spacing:0}.version strong{font-size:12px;font-weight:400}
+.faceplate{border-radius:0 0 3px 3px;box-shadow:0 4px 0 #161816;padding:16px}
+.control-deck{gap:0;grid-template-columns:1.15fr 1fr 1fr 1fr;align-items:stretch;border-bottom:1px solid #777871;padding-bottom:12px}
+.control-deck .control-group{border:0;border-left:1px solid #777871;background:none;border-radius:0;padding:2px 12px}
+.control-deck .bank-controls{border:0;border-left:1px solid #777871;padding:2px 12px;gap:8px}
+.display{margin-right:12px;border-radius:1px;border:6px solid #141614;box-shadow:inset 0 1px 5px #29351f77;padding:12px;background:#b6c59a}
+.display-main #lcdBpm{font-weight:700}
+h2,.control-group h2{font-size:12px;letter-spacing:.035em;font-weight:600;color:#e1dfd4}
+.control-group label,.track-controls label{font-size:11px;letter-spacing:0;font-weight:500}
+.control-group input:not([type=range]),.track-controls input:not([type=range]),select{font-weight:400;border-radius:0;font-size:13px;min-height:34px}
+.buttons button,.pages button,.track-switches button,.transport-buttons button{border-radius:1px;border:1px solid #171915;border-top-color:#efede0;border-left-color:#e0ded0;border-bottom:3px solid #77786e;font-size:11px;letter-spacing:0;font-weight:600;min-height:36px}
+.transport{border:0;border-bottom:1px solid #777871;background:none;border-radius:0;margin:0;padding:12px 0;align-items:center}
+.transport-buttons #play{background:#c3cbb3}
+.output-deck{display:grid;grid-template-columns:minmax(80px,150px) 66px;gap:3px 7px;align-items:center;font:11px Arial,sans-serif;margin-left:auto}
+.output-deck>span{grid-column:1/-1}.output-deck meter{width:100%;height:14px;accent-color:#d7b467}.output-deck output{font:11px ui-monospace,monospace;text-align:right}
+.grid-scroll{border:1px solid #181a18;border-radius:0;background:#252724;padding:5px}
+table{min-width:940px;border-spacing:3px}th:first-child{width:210px;background:#252724}
+th{font:500 12px Arial,sans-serif}th.beat{color:#f2c47b}td.beat{border-left:2px solid #a39b86;padding-left:6px}
+.track-select{background:#383a35;border:1px solid #5a5c54;border-radius:0;min-height:35px;font:400 12px Arial,sans-serif;padding:4px 7px}
+.track-select .track-num{font:500 12px ui-monospace,monospace}.track-select .track-badge{font:10px Arial,sans-serif}
+.track-select[aria-pressed=true]{background:#4b4a3e;box-shadow:inset 3px 0 #e6a746}
+.step{border-radius:1px;background:#56574e;border:1px solid #77796d;border-bottom:3px solid #191b18;height:35px}
+.step::after{bottom:5px;width:12px;height:4px;border-radius:0;left:calc(50% - 6px);background:#292a25}
+.step[aria-pressed=true],.step:disabled[aria-pressed=true]{background:#d6a158;border-color:#f0c78a;border-bottom-color:#805729}
+.step[aria-pressed=true]::after{background:#ffec9e;box-shadow:0 0 4px #ffdf8280}
+.step:disabled[aria-pressed=false]{background:#4b4d45;border-color:#66685c;border-bottom-color:#252721;opacity:1}
+.step.playhead{outline:2px solid #c9d8ae;outline-offset:-3px}
+.track-deck{border:0;border-top:1px solid #777871;border-radius:0;padding:13px 0 0;background:none}
+.track-kind,.bottom-lip,.section-bar h2 span{font-weight:400;letter-spacing:.02em}.bottom-lip{border-color:#777871;font-size:10px}
+.grid-hint{font:12px/1.5 Arial,sans-serif}
+@media(max-width:1050px){.control-deck{grid-template-columns:1fr 1fr;gap:12px}.control-deck .memory{border-left:0;padding-left:0}.display{margin:0}}
+@media(max-width:820px){table{min-width:1180px}th:first-child{width:172px}.step,.track-select{height:44px;min-height:44px}}
+@media(max-width:440px){.faceplate{padding:10px}.nameplate{padding:12px}.brand p{font-size:9px}.control-deck{grid-template-columns:1fr}.control-deck .control-group,.control-deck .bank-controls{border-left:0;border-top:1px solid #777871;padding:10px 0 0}.control-deck input:not([type=range]),.track-controls input:not([type=range]),select,.buttons button,.transport-buttons button,.track-switches button{min-height:44px}.output-deck{margin-left:0}.track-select{font-size:12px}.track-controls{gap:10px}}
+
+/* Make solo routing explicit without hiding or disabling editable steps. */
+#matrix tr.suppressed .step{opacity:.40}#matrix tr.suppressed .track-title{color:#b3b3a8}#matrix tr.suppressed .track-badge{color:#c6c5b9}#matrix tr.soloed .track-badge{color:#ffe3a1;font-weight:700}.track-badge{flex-shrink:0;min-width:23px;text-align:right}
