@@ -29,3 +29,7 @@ SMF format 0, single track, 480 PPQN, tempo/time signature meta events, one cycl
 ## Phase 19 - Validation Preview
 
 Separate SoundBorb and Pattern Memory controls into four compact desktop panels, two-column intermediate layout, and stacked mobile layout. Voice-cap drops appear in an explicit transport warning, reset on a fresh successful start. Actual analyser sample peak and repeated dense loop tests supplement ordinary playback regression; this is not true-peak or physical-device validation. No change to sample formats, scheduling algorithm, bank resolution or MIDI export.
+
+## Phase 19B - Audibility And Hardware Faceplate
+
+User reported questionable audibility with a loaded real SoundBorb bank in macOS Safari, 100% master and moving playhead. Existing sample gain was at most 0.01 (-40 dB), before recording peak and track velocity. Replace fixed per-voice attenuation with a repeating-pattern peak bound: derive bounded per-voice gain from source peak (max 4x sample gain), estimate overlap across wrap and long tails, allow stereo sum factor 2, scale all voices together to at most 0.60 estimated sample peak. No original audio modification, no true-peak or perceived-loudness guarantee. Output meter uses the existing analyser. Continuous faceplate, printed legends, wider track labels, four-step dividers and square switches; retain all controls and responsive matrix. User visual and listening approval still needed.

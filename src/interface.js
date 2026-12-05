@@ -117,7 +117,7 @@
     $('lcdMode').textContent={stopped:'STOP',starting:'WAIT',playing:'PLAY',paused:'PAUSE'}[state];
     $('play').disabled=state==='playing'||state==='starting';$('play').textContent=state==='paused'?'▶ RESUME':'▶ PLAY';$('pause').disabled=state!=='playing';$('stop').disabled=state==='stopped';
     render();
-  },paintStep,say,resolveAudio,count=>{const warning=$('voiceWarning');warning.hidden=count===0;warning.textContent=count?`VOICE LIMIT: ${count} event${count===1?'':'s'} skipped. Reduce overlapping notes or sample tails.`:'';});
+  },paintStep,say,resolveAudio,count=>{const warning=$('voiceWarning');warning.hidden=count===0;warning.textContent=count?`VOICE LIMIT: ${count} event${count===1?'':'s'} skipped. Reduce overlapping notes or sample tails.`:'';},peak=>{const db=peak>0?20*Math.log10(peak):-Infinity;$('outputMeter').value=Math.max(0,Math.min(1,(db+60)/60));$('outputDb').textContent=Number.isFinite(db)?`${Math.round(db)} dBFS`:'−∞ dBFS';});
   $('loadSample').addEventListener('click',()=>{if(!loading&&preview.state==='stopped'&&current()){pickerTarget={revision,selected,id:current().id};$('sampleFile').click();}});
   $('sampleFile').addEventListener('change',async e=>{
     const f=e.target.files[0];e.target.value='';const target=pickerTarget;pickerTarget=null;const t=current();
