@@ -76,3 +76,28 @@ export function resolveSoundBorbReferences(pattern,approvedIds){
   for(const t of pattern.tracks)if(t.type==='sample'&&t.sample.source==='soundborb'&&!approvedIds.has(t.sample.id))fail(`track ${t.id}`,'unknown or excluded recording');
   return pattern;
 }
+
+// Phase 15 preview timing. Input is a validated pattern; sample playback is
+// explicitly deferred. All times are relative to a single audio-clock anchor.
+export function previewPlan(pattern) {
+  const secondsPerTick=60/(pattern.tempo*pattern.ppqn);
+  const solo=pattern.tracks.some(t=>t.solo);
+  const events=[];
+  for(const t of pattern.tracks){
+    if(t.mute||(solo&&!t.solo)||t.gain===0)continue;
+    if(t.type==='sample'&&t.events.length)throw new Error('Audible sample tracks require the sample engine. Mute them to preview MIDI notes.');
+    for(const e of t.events)events.push({time:playbackTick(e.tick,pattern.stepTicks,pattern.swing)*secondsPerTick,duration:e.gateTicks*secondsPerTick,note:e.note,velocity:e.velocity,gain:t.gain,pan:t.pan});
+  }
+  events.sort((a,b)=>a.time-b.time);
+  if(events.length>512)throw new Error('Preview supports at most 512 audible events per pattern.');
+  return {duration:pattern.lengthTicks*secondsPerTick,stepDuration:pattern.stepTicks*secondsPerTick,events};
+}
+export function previewWindow(plan,from,to){
+  if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to<from||to-from>1)throw new RangeError('Invalid preview window');
+  const result=[];
+  for(let cycle=Math.floor(from/plan.duration);cycle<=Math.floor(to/plan.duration);cycle++){
+    const base=cycle*plan.duration;
+    for(const event of plan.events){const time=base+event.time;if(time>=from&&time<to)result.push({...event,time});}
+  }
+  return result;
+}

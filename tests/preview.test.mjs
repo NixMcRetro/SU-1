@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {importPattern,previewPlan,previewWindow} from '../src/exchange.mjs';
+const track={id:'t1',name:'Notes',type:'midi',channel:1,program:0,gain:1,pan:0,mute:false,solo:false,events:[{tick:0,note:60,velocity:100,gateTicks:60},{tick:120,note:62,velocity:80,gateTicks:60}]};
+const base=()=>structuredClone({format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:.5,tracks:[track]});
+const plan=p=>previewPlan(importPattern(JSON.stringify(p)));
+test('score timing and gate duration follow tempo and integer swing',()=>{const a=plan(base());assert.equal(a.duration,2);assert.equal(a.stepDuration,.125);assert.equal(a.events[1].time,.1875);assert.equal(a.events[1].duration,.0625);});
+test('half-open windows partition events exactly and do not accumulate drift',()=>{const a=plan(base());assert.deepEqual(previewWindow(a,0,.1875).map(e=>e.time),[0]);assert.deepEqual(previewWindow(a,.1875,.2).map(e=>e.time),[.1875]);assert.deepEqual(previewWindow(a,1999.99,2000.2).map(e=>e.time),[2000,2000.1875]);});
+test('mute takes precedence over solo, and zero gain is silent',()=>{const p=base();p.tracks[0].mute=true;p.tracks[0].solo=true;assert.equal(plan(p).events.length,0);p.tracks[0].mute=false;p.tracks[0].gain=0;assert.equal(plan(p).events.length,0);});
+test('solo excludes other tracks and preserves stereo pan',()=>{const p=base();p.tracks.push({...structuredClone(p.tracks[0]),id:'t2',pan:-.7,solo:true});assert.equal(plan(p).events.length,2);assert.equal(plan(p).events[0].pan,-.7);});
+test('unresolved audible sample tracks fail explicitly rather than silently omit notes',()=>{const p=base();p.tracks.push({id:'t2',name:'Sample',type:'sample',gain:1,pan:0,mute:false,solo:false,sample:{source:'local',id:'test'},events:[{tick:0,velocity:100}]});assert.throws(()=>plan(p),/sample engine/);p.tracks[1].mute=true;assert.equal(plan(p).events.length,2);});
+test('preview bounds dense scores and scheduling windows',()=>{const p=base();p.tracks[0].events=Array.from({length:513},()=>({tick:0,note:60,velocity:100,gateTicks:60}));assert.throws(()=>plan(p),/512/);assert.throws(()=>previewWindow(plan(base()),0,2),/window/);});

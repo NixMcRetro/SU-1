@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+// Deliberately generic triangle-wave preview, not General MIDI instruments.
+(function(){
+'use strict';
+const {previewPlan,previewWindow}=globalThis.StepUpExchange;
+const VOICES=32, LOOKAHEAD=.12, MIN_LEAD=.012;
+function createPreview(onState,onPosition,onNotice){
+  let ctx,master,analyser,plan,state='stopped',anchor=0,position=0,frontier=0,timer=null,frame=null,generation=0,volume=.5,dropped=0;
+  const voices=new Set();
+  function update(next){state=next;onState(next);}
+  function clear(){clearInterval(timer);cancelAnimationFrame(frame);timer=frame=null;for(const voice of voices){try{voice.osc.stop();}catch{}voice.osc.disconnect();voice.amp.disconnect();voice.pan.disconnect();}voices.clear();}
+  function stop(message='Stopped.'){generation++;clear();position=0;plan=null;update('stopped');onPosition(-1);onNotice(message);}
+  function pause(message='Paused. Resume continues from this position; held preview notes are not retriggered.'){
+    if(state==='starting'){stop(message);return;}
+    if(state!=='playing')return;
+    position=Math.max(position,ctx.currentTime-anchor);generation++;clear();update('paused');onNotice(message);
+  }
+  function voice(event,when){
+    if(voices.size>=VOICES){dropped++;return;}
+    const osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+    const v={osc,amp,pan};voices.add(v);
+    osc.type='triangle';osc.frequency.value=440*2**((event.note-69)/12);pan.pan.value=event.pan;
+    // Even 32 simultaneous full-level voices have a bounded sum <= .64
+    // before master volume. A short envelope prevents note-edge clicks.
+    const level=.02*event.gain*event.velocity/127,end=when+event.duration,attack=Math.min(.006,event.duration*.3),release=Math.min(.025,event.duration*.3);
+    amp.gain.setValueAtTime(0,when);amp.gain.linearRampToValueAtTime(level,when+attack);amp.gain.setValueAtTime(level,end-release);amp.gain.linearRampToValueAtTime(0,end);
+    osc.connect(amp);amp.connect(pan);pan.connect(master);
+    osc.onended=()=>{voices.delete(v);osc.disconnect();amp.disconnect();pan.disconnect();};osc.start(when);osc.stop(end);
+  }
+  function pump(){
+    if(state!=='playing')return;
+    if(ctx.state!=='running'){pause('Audio interrupted. Press Play to resume.');return;}
+    // Skip stale windows rather than fire a burst of late notes after throttling.
+    const now=ctx.currentTime,from=Math.max(frontier,now+MIN_LEAD-anchor,0),to=now+LOOKAHEAD-anchor;
+    if(to<=from)return;
+    for(const e of previewWindow(plan,from,to))voice(e,anchor+e.time);
+    frontier=to;
+  }
+  function paint(){if(state!=='playing')return;const elapsed=Math.max(position,ctx.currentTime-anchor);onPosition(Math.min(Math.round(plan.duration/plan.stepDuration)-1,Math.floor((elapsed%plan.duration)/plan.stepDuration)));frame=requestAnimationFrame(paint);}
+  async function play(pattern){
+    if(state==='playing'||state==='starting')return;
+    const resume=state==='paused';const token=++generation;update('starting');
+    try{
+      if(!resume){plan=previewPlan(pattern);position=0;if(!plan.events.length)throw Error('Add an unmuted MIDI step before playing.');dropped=0;}
+      if(!ctx){const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error('Web Audio is unavailable');ctx=new Audio();master=ctx.createGain();analyser=ctx.createAnalyser();master.gain.value=volume;master.connect(analyser);analyser.connect(ctx.destination);ctx.addEventListener('statechange',()=>{if(state==='playing'&&ctx.state!=='running')pause('Audio interrupted. Press Play to resume.');});}
+      await ctx.resume();if(token!==generation)return;if(ctx.state!=='running')throw Error('Audio is blocked; press Play again.');
+      anchor=ctx.currentTime+.06-position;frontier=position;update('playing');pump();timer=setInterval(pump,25);paint();onNotice('Playing generic MIDI-note preview. Program sounds and sample playback are not yet implemented.');
+    }catch(error){if(token===generation)stop(error.message);}
+  }
+  function setVolume(n){volume=Math.max(0,Math.min(1,n));if(master)master.gain.setTargetAtTime(volume,ctx.currentTime,.01);}
+  function rms(){if(!analyser)return 0;const a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length);}
+  return Object.freeze({play,pause,stop,setVolume,rms,get state(){return state;},get dropped(){return dropped;},get time(){return ctx?.currentTime||0;}});
+}
+globalThis.StepUpPreview=Object.freeze({createPreview});
+})();

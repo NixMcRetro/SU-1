@@ -23,6 +23,15 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Provide headless audio output
+        run: |
+          if ! command -v pulseaudio >/dev/null || ! command -v pactl >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y pulseaudio pulseaudio-utils
+          fi
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=su1_test
+          pactl set-default-sink su1_test
       - run: npm run test:browser
       - uses: actions/upload-artifact@v7
         if: always()
