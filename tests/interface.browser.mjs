@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+import assert from 'node:assert/strict';
+import {chromium,firefox,webkit} from 'playwright';
+import {mkdirSync,readFileSync} from 'node:fs';
+import {importPattern} from '../src/exchange.mjs';
+mkdirSync('artifacts',{recursive:true});
+const url=new URL('../index.html',import.meta.url).href;
+for(const [name,type] of Object.entries({chromium,firefox,webkit})){
+ const browser=await type.launch({headless:true});
+ try{for(const width of [1280,768,390]){
+  const page=await browser.newPage({viewport:{width,height:1000},colorScheme:width===390?'dark':'light',acceptDownloads:true});
+  const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  page.on('dialog',d=>d.accept());await page.goto(url);
+  const cell=(t,s)=>page.locator(`.step[data-track="${t}"][data-step="${s}"]`);
+  const checkLayout=async()=>{const d=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,grid:document.querySelector('.grid-scroll').scrollWidth,gridClient:document.querySelector('.grid-scroll').clientWidth,step:document.querySelector('.step').getBoundingClientRect().width}));assert(d.page<=d.viewport+2,JSON.stringify(d));if(width<=820){assert(d.grid>d.gridClient);assert(d.step>=44,JSON.stringify(d));}};
+  assert.equal(await page.locator('.step').count(),192);assert.equal(await page.locator('.track-select').count(),12);assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');await checkLayout();
+  await page.screenshot({path:`artifacts/su1-${name}-${width}-empty.png`,fullPage:true});
+  await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'true');await page.keyboard.press('ArrowRight');assert(await cell(0,1).evaluate(el=>el===document.activeElement));await page.keyboard.press('Space');assert.equal(await cell(0,1).getAttribute('aria-pressed'),'true');await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'false');
+  await page.locator('#example').click();assert.equal(await page.locator('.step[aria-pressed="true"]').count(),31);await checkLayout();await page.screenshot({path:`artifacts/su1-${name}-${width}-example.png`,fullPage:true});
+  const set=async(id,val)=>{const e=page.locator('#'+id);await e.fill(String(val));await e.press('Tab');};
+  await set('tempo',133.5);assert.equal(await page.locator('#lcdBpm').innerText(),'133.5');await set('length',32);await page.locator('#next').click();assert.equal(await page.locator('#pageNumber').innerText(),'17–32');await cell(0,31).click();assert.equal(await cell(0,31).getAttribute('aria-pressed'),'true');await set('length',16);assert.equal(await page.locator('#length').inputValue(),'32');assert.match(await page.locator('#status').innerText(),/Not changed/);await page.locator('#prev').click();
+  await page.locator('#swing').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await page.locator('#swingValue').innerText(),'50%');
+  await page.locator('.track-select').nth(8).click();await set('trackName','Local kick');await page.locator('#type').selectOption('local');await set('sampleId','kick-1');await cell(8,2).click();await page.locator('#mute').click();await page.locator('#solo').click();assert.equal(await page.locator('#mute').getAttribute('aria-pressed'),'true');
+  const pending=page.waitForEvent('download');await page.locator('#save').click();const dl=await pending;const saved=readFileSync(await dl.path(),'utf8'),p=importPattern(saved);assert.equal(p.tempo,133.5);assert.equal(p.lengthTicks,3840);assert.equal(p.swing,.5);assert.equal(p.tracks[8].name,'Local kick');assert.deepEqual(p.tracks[8].sample,{source:'local',id:'kick-1'});assert(p.tracks[8].mute&&p.tracks[8].solo);assert.equal(p.tracks[8].events[0].tick,240);
+  await page.locator('#clear').click();assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');
+  const open=async(content,name)=>{const f=page.waitForEvent('filechooser');await page.locator('#open').click();await (await f).setFiles({name,mimeType:'application/json',buffer:Buffer.from(content)});};
+  await open(saved,'roundtrip.json');await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Opened '));assert.equal(await page.locator('#lcdBpm').innerText(),'133.5');assert.equal(await page.locator('#length').inputValue(),'32');assert.equal(await page.locator('#lcdEvents').innerText(),'033 EVENTS');
+  await open('{','invalid.json');await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Could not open'));assert.equal(await page.locator('#lcdEvents').innerText(),'033 EVENTS');
+  // Verify safe text rendering and preservation of complex imports until explicit clearing.
+  p.tracks[0].name='<img src=x onerror=alert(1)>';p.tracks[0].events=[{tick:0,velocity:100,note:60,gateTicks:60},{tick:1,velocity:100,note:62,gateTicks:60}];await open(JSON.stringify(p),'complex.json');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Opened complex.json.');assert.equal(await page.locator('.track-title').first().innerText(),p.tracks[0].name);assert.equal(await page.locator('img').count(),0);assert.equal(await cell(0,0).innerText(),'2');
+  await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'false');await checkLayout();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+  console.log('PASS',name,width,'direct-file matrix, accessible keyboard editing, pages, validated settings, sample references, save/reopen and error retention');await page.close();
+ }}finally{await browser.close();}
+}
