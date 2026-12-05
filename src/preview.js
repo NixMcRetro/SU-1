@@ -51,7 +51,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample){
       if(!resume){plan=previewPlan(pattern,resolveSample);position=0;if(!plan.events.length)throw Error('Add an unmuted MIDI or sample step before playing.');dropped=0;}
       ensureContext();
       await ctx.resume();if(token!==generation)return;if(ctx.state!=='running')throw Error('Audio is blocked; press Play again.');
-      anchor=ctx.currentTime+.06-position;frontier=position;update('playing');pump();timer=setInterval(pump,25);paint();onNotice('Playing sequence. MIDI notes use generic preview tones; samples use attached local audio.');
+      anchor=ctx.currentTime+.06-position;frontier=position;update('playing');pump();timer=setInterval(pump,25);paint();onNotice('Playing sequence. MIDI notes use generic preview tones; samples use attached local or SoundBorb audio.');
     }catch(error){if(token===generation)stop(error.message);}
   }
   function setVolume(n){volume=Math.max(0,Math.min(1,n));if(master)master.gain.setTargetAtTime(volume,ctx.currentTime,.01);}

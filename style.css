@@ -21,3 +21,5 @@
 
 /* Keep selected-track feedback next to the controls that caused it. */
 .track-notice{font-size:11px;line-height:1.4;color:var(--text);margin:0 0 10px;overflow-wrap:anywhere}.track-notice:empty{display:none}.local-audio #loadSample{background:#e0c28e;color:#252e2b}
+
+.bank-controls{border-top:1px solid var(--line);margin-top:10px;padding-top:9px;display:grid;gap:7px;min-width:0}.bank-controls h2{margin:0}.bank-controls #openBank{background:#e0c28e}.bank-controls select{min-width:0}

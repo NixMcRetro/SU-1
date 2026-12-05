@@ -11,6 +11,8 @@
   const example=()=>{const p=blank();const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13],[],[],[],[]];const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];p.tracks.forEach((t,i)=>{t.name=names[i]||t.name;t.events=beats[i].map(s=>({tick:s*120,velocity:100,note:36+i*5,gateTicks:60}));});return valid(p);};
   let pattern=blank(),selected=0,page=0,revision=0,playingStep=-1,loading=false,pickerTarget=null;
   const assets=StepUpAssets.createAssets();
+  let borbAssets=StepUpAssets.createAssets();
+  const resolveAudio=ref=>ref.source==='soundborb'?borbAssets.resolve({source:'local',id:StepUpBorb.key(ref)}):assets.resolve(ref);
   const noteChoices=new Map();
   const say=text=>{$('status').textContent=text;$('trackNotice').textContent=text;};
   const current=()=>pattern.tracks[selected];
@@ -48,7 +50,7 @@
   }
   function trackControls(){const t=current();$('trackHeading').firstChild.nodeValue=t?`TRACK ${pad(selected+1)} `:'NO TRACK ';$('trackTypeLabel').textContent=t?(t.type==='midi'?'MIDI':'SAMPLE'):'EMPTY';const controls=$('trackHeading').closest('section').querySelector('.track-controls');controls.querySelectorAll('input,button,select').forEach(x=>x.disabled=!t);$('localAudio').hidden=false;$('loadSample').disabled=!t;$('unloadSample').disabled=true;$('sampleStatus').textContent=t?'Open audio to use this track as a local sample.':'Select or add a track first.';if(!t)return;
     $('trackName').value=t.name;$('type').value=t.type==='midi'?'midi':t.sample.source;$('midiFields').hidden=t.type!=='midi';$('sampleFields').hidden=t.type!=='sample';
-    if(t.type==='midi'){$('channel').value=t.channel;$('program').value=t.program;$('note').value=noteChoices.get(t.id)??60;}else{$('sampleId').value=t.sample.id;$('profileField').hidden=t.sample.source!=='soundborb';$('profile').value=t.sample.profile||'original';if(t.sample.source==='local'){const a=assets.resolve(t.sample);$('sampleStatus').textContent=a?`${a.name} · ${a.duration.toFixed(2)} s · attached`:'No matching audio attached.';$('unloadSample').disabled=!a;}}
+    if(t.type==='midi'){$('channel').value=t.channel;$('program').value=t.program;$('note').value=noteChoices.get(t.id)??60;}else{$('sampleId').value=t.sample.id;$('profileField').hidden=t.sample.source!=='soundborb';$('profile').value=t.sample.profile||'original';if(t.sample.source==='soundborb'){const a=resolveAudio(t.sample);$('sampleStatus').textContent=a?a.name+' · '+t.sample.profile+' · attached':'SoundBorb audio not loaded. Press LOAD BORB AUDIO.';}if(t.sample.source==='local'){const a=assets.resolve(t.sample);$('sampleStatus').textContent=a?`${a.name} · ${a.duration.toFixed(2)} s · attached`:'No matching audio attached.';$('unloadSample').disabled=!a;}}
     $('gain').value=t.gain*100;$('gainValue').textContent=`${Math.round(t.gain*1000)/10}%`;$('pan').value=t.pan*100;$('panValue').textContent=fmtPan(t.pan);$('mute').setAttribute('aria-pressed',String(t.mute));$('solo').setAttribute('aria-pressed',String(t.solo));
   }
   function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));$('tempo').value=pattern.tempo;$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}–${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
@@ -96,7 +98,7 @@
   function lockEditor(){
     const locked=preview.state!=='stopped'||loading;
     $('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
-    for(const id of ['tempo','swing','length','example','clear','open'])$(id).disabled=locked;
+    for(const id of ['tempo','swing','length','example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
     if(locked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
   function paintStep(step){playingStep=step;for(const b of $('matrix').querySelectorAll('.step'))b.classList.toggle('playhead',Number(b.dataset.step)===step);for(let j=0;j<16;j++)$('matrix').tHead?.rows[0].cells[j+1].classList.toggle('playhead',page*16+j===step);}
@@ -104,7 +106,7 @@
     $('lcdMode').textContent={stopped:'STOP',starting:'WAIT',playing:'PLAY',paused:'PAUSE'}[state];
     $('play').disabled=state==='playing'||state==='starting';$('play').textContent=state==='paused'?'▶ RESUME':'▶ PLAY';$('pause').disabled=state!=='playing';$('stop').disabled=state==='stopped';
     render();
-  },paintStep,say,ref=>assets.resolve(ref));
+  },paintStep,say,resolveAudio);
   $('loadSample').addEventListener('click',()=>{if(!loading&&preview.state==='stopped'&&current()){pickerTarget={revision,selected,id:current().id};$('sampleFile').click();}});
   $('sampleFile').addEventListener('change',async e=>{
     const f=e.target.files[0];e.target.value='';const target=pickerTarget;pickerTarget=null;const t=current();
@@ -123,16 +125,34 @@
       const next=copy(pattern);
       if(converting){changeSource(next,selected,'local');next.tracks[selected].sample.id='audio-'+digest;}
       const ref=next.tracks[selected].sample;ref.sha256=digest;
-      const checked=valid(next);assets.add(ref.id,digest,f.name,buffer);pattern=checked;revision++;
+      const checked=valid(next);assets.add(ref.id,digest,f.name,buffer,StepUpAssets.MAX_MEMORY-borbAssets.memory);pattern=checked;revision++;
       say(`Attached ${f.name}. Original audio unchanged; pattern stores its SHA-256 reference.`);
     }catch(error){say(`Could not attach audio: ${error.message}`);}finally{loading=false;render();}
   });
   $('unloadSample').addEventListener('click',()=>{const t=current();if(loading||preview.state!=='stopped'||t?.sample?.source!=='local')return;if(!window.confirm(`Unload audio for ${t.sample.id} from memory? All tracks referencing it will need the audio again.`))return;assets.remove(t.sample.id);render();say('Audio unloaded. Pattern references and original file retained.');});
+  let bankTarget=null;
+  $('openBank').addEventListener('click',()=>{if(!loading&&preview.state==='stopped'){bankTarget=revision;$('bankFile').click();}});
+  async function loadBorb(file){
+    if(loading||preview.state!=='stopped')return;
+    const target=bankTarget;bankTarget=null;if(file&&target!==null&&target!==revision){say('Pattern changed while the bank picker was open. Try again.');return;}
+    if(file&&!ask('Open this SoundBorb bank? This replaces all 12 tracks and clears their events, retaining tempo, length and swing. Save the current pattern first if needed.'))return;
+    loading=true;render();say('Loading approved SoundBorb audio…');
+    try{
+      if(file&&file.size>LIMITS.bytes)throw Error('Bank exceeds 1 MiB.');
+      const result=await StepUpBorb.prepare({text:file?await file.text():undefined,pattern,profile:$('bankProfile').value,decode:b=>preview.decode(b),localBytes:assets.memory});
+      pattern=result.pattern;borbAssets=result.store;
+      if(file){selected=page=0;noteChoices.clear();revision++;}
+      say('SoundBorb ready: '+result.count+' occupied slots / tracks. Original recordings unchanged.');
+    }catch(error){say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
+    finally{loading=false;render();}
+  }
+  $('bankFile').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)loadBorb(file);});
+  $('reloadBank').addEventListener('click',()=>loadBorb());
   $('play').addEventListener('click',()=>{if(!loading)preview.play(pattern);});$('pause').addEventListener('click',()=>preview.pause());$('stop').addEventListener('click',()=>preview.stop());
   $('master').addEventListener('input',e=>{preview.setVolume(Number(e.target.value)/100);$('masterValue').textContent=e.target.value+'%';});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause('Playback paused while hidden. Press Play to resume.');});
   window.addEventListener('pagehide',()=>preview.stop());
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
-  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory;},rms:()=>preview.rms()});
+  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},rms:()=>preview.rms()});
   render();
 })();
