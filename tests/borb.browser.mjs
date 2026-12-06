@@ -65,10 +65,27 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.soloTracks),['t2']);assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.audibleTracks),['t2']);
     await page.locator('#master').evaluate(el=>{el.value='100';el.dispatchEvent(new Event('input',{bubbles:true}));});
     await page.evaluate(()=>{su1NativeStarts.length=0;});
+    // Arm the measurement inside the page before the genuine user-gesture click.
+    // WebKit may delay the return of a Playwright action after audio has begun.
+    await page.evaluate(()=>{
+      window.su1Measurement=(async()=>{
+        let early=0,body=0,late=0,after=0,nEarly=0,nBody=0,nLate=0,nAfter=0;
+        const deadline=performance.now()+15000;
+        while(StepUpDiagnostics.state!=='playing'&&performance.now()<deadline)await new Promise(r=>setTimeout(r,5));
+        while(StepUpDiagnostics.elapsed<2.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){
+          const t=StepUpDiagnostics.elapsed,v=StepUpDiagnostics.rms();
+          if(t>.15&&t<.8){early=Math.max(early,v);nEarly++;}
+          if(t>1.08&&t<1.35){body=Math.max(body,v);nBody++;}
+          if(t>1.35&&t<1.85){late=Math.max(late,v);nLate++;}
+          if(t>2.2){after=Math.max(after,v);nAfter++;}
+          await new Promise(r=>setTimeout(r,10));
+        }
+        return {early,body,late,after,nEarly,nBody,nLate,nAfter,elapsed:StepUpDiagnostics.elapsed,state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped,nativeStarts:su1NativeStarts.slice(),audibleTracks:StepUpDiagnostics.audibleTracks};
+      })();
+    });
     await page.locator('#play').click();
-    await page.waitForFunction(()=>StepUpDiagnostics.state==='playing');
-    const readings=await page.evaluate(async()=>{let early=0,body=0,late=0,after=0,nEarly=0,nLate=0,nAfter=0;const deadline=performance.now()+12000;while(StepUpDiagnostics.elapsed<2.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){const t=StepUpDiagnostics.elapsed,v=StepUpDiagnostics.rms();if(t>.15&&t<.8){early=Math.max(early,v);nEarly++;}if(t>1.08&&t<1.35)body=Math.max(body,v);if(t>1.35&&t<1.85){late=Math.max(late,v);nLate++;}if(t>2.2){after=Math.max(after,v);nAfter++;}await new Promise(r=>setTimeout(r,10));}return {early,body,late,after,nEarly,nLate,nAfter,elapsed:StepUpDiagnostics.elapsed,state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped,nativeStarts:su1NativeStarts.slice(),audibleTracks:StepUpDiagnostics.audibleTracks};});
-    console.log('Actual #135 MP3',name,width,JSON.stringify(readings));assert(readings.state==='playing'&&readings.elapsed>=2.6&&readings.nEarly>3&&readings.nLate>3&&readings.nAfter>3,'Incomplete measurement');assert(readings.early<.00001&&readings.after<.00001,'Unexpected sound outside solo recording: '+JSON.stringify(readings));assert(readings.body>.001&&readings.late>.001,'Actual MP3 audio absent: '+JSON.stringify(readings));
+    const readings=await page.evaluate(()=>window.su1Measurement);
+    console.log('Actual #135 MP3',name,width,JSON.stringify(readings));assert(readings.state==='playing'&&readings.elapsed>=2.6&&readings.nEarly>3&&readings.nBody>3&&readings.nLate>3&&readings.nAfter>3,'Incomplete measurement');assert(readings.early<.00001&&readings.after<.00001,'Unexpected sound outside solo recording: '+JSON.stringify(readings));assert(readings.body>.001&&readings.late>.001,'Actual MP3 audio absent: '+JSON.stringify(readings));
     await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.rms()<.00001);
   }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await page.close();console.log('PASS',name,width,'mock hosted SB-1 bank, slot order, deduplication, confirmation, exclusion, actual sample RMS, explicit profiles, save/reload');
