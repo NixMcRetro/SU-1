@@ -107,10 +107,18 @@
       say('MIDI download requested: '+result.notes+' notes, one pattern cycle. Samples remain in the pattern.');
     }catch(error){say('Could not export MIDI: '+error.message);}
   });
+  $('exportSoundFont').addEventListener('click',()=>{
+    if(loading||preview.state!=='stopped')return;
+    try{
+      const result=StepUpSoundFont.exportSoundFont(pattern,resolveAudio);
+      const url=URL.createObjectURL(new Blob([result.bytes],{type:'application/octet-stream'})),a=el('a');a.href=url;a.download='SU-1-sample-kit.sf2';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      say('SoundFont download requested: '+result.mapping.length+' sample slots, MIDI keys 60–71 (C4–B4). Hold keys for full sounds.');
+    }catch(error){say('Could not export SoundFont: '+error.message);}
+  });
   $('matrix').addEventListener('keydown',e=>{const b=e.target;if(!b.matches('.step')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const i=Number(b.dataset.track)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),s=Number(b.dataset.step)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);const target=$('matrix').querySelector(`[data-track="${i}"][data-step="${s}"]`);e.preventDefault();if(target&&!target.disabled)target.focus();});
   function lockEditor(){
     const locked=preview.state!=='stopped'||loading;
-    $('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
+    $('exportSoundFont').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
     for(const id of ['tempo','swing','length','example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
     if(locked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }

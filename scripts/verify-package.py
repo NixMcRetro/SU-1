@@ -27,7 +27,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
         if digest != expected[info.filename]:
             raise SystemExit("Git blob mismatch: " + info.filename)
-    required = ["LICENSE", "README.md", "index.html", "style.css", "src/exchange.browser.js", "src/assets.js", "src/borb-bank.js", "src/preview.js", "src/midi-export.js", "src/interface.js"]
+    required = ["LICENSE", "README.md", "index.html", "style.css", "src/exchange.browser.js", "src/assets.js", "src/borb-bank.js", "src/preview.js", "src/midi-export.js", "src/soundfont-export.js", "src/interface.js"]
     if not all(prefix + p in expected for p in required):
         raise SystemExit("Missing runtime or licence")
 print("PASS: exact tested source archive, commit, CRC, all Git blobs, licence and runtime")
