@@ -45,3 +45,8 @@ Phase 19D run 47525226208: unit job passed, browser failed at Firefox desktop ta
 ## Phase 20A - SoundFont Kit Export
 
 Standalone SF2.01 bank 0/program 0, twelve fixed slots at MIDI 60–71. Include all attached sample tracks independent of mixer state, reject missing attachments rather than omit; MIDI and empty slots silent. Decoded PCM 16-bit at original decoded sample rate (400–48000 Hz, min 48 frames), mono or linked stereo, 46 guard samples, key ranges and original pitch, no loops. Common attenuation only for decoded peak above unity, no original audio changes. Hold keys for full sample; normal synth note-off semantics apply. No MIDI trigger export or exact reproduction of SU-1 mixer yet. Verify independent synthesis, browser download, then actual EK-1 playback separately without changing EK-1.
+
+
+## Phase 21 - Automatic Compact Faceplate
+
+One automatic responsive layout, with no view selector, CSS zoom, or saved display preference. Move the selected-track editor above the matrix in document order, compact the header, LCD, control deck and transport, put MIDI and SoundFont exports side by side, and give Export Performance the full memory-panel width. Keep the existing hardware palette, accessible controls, native meter, and mobile matrix scrolling. Validate full matrix visibility at 1280 x 720, 1440 x 900 and 1920 x 1080 in all three browser engines, including resize to mobile. These are targets until CI and screenshot inspection pass. No audio, export format or other instrument changes.

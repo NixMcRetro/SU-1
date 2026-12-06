@@ -18,7 +18,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'true');await page.keyboard.press('ArrowRight');assert(await cell(0,1).evaluate(el=>el===document.activeElement));await page.keyboard.press('Space');assert.equal(await cell(0,1).getAttribute('aria-pressed'),'true');await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'false');
   await page.locator('#example').click();assert.equal(await page.locator('.step[aria-pressed="true"]').count(),31);await checkLayout();await page.screenshot({path:`artifacts/su1-${name}-${width}-example.png`,fullPage:true});
   const set=async(id,val)=>{const e=page.locator('#'+id);await e.fill(String(val));await e.press('Tab');};
-  await set('tempo',133.5);assert.equal(await page.locator('#lcdBpm').innerText(),'133.5');await set('length',32);await page.locator('#next').click();assert.equal(await page.locator('#pageNumber').innerText(),'17–32');await cell(0,31).click();assert.equal(await cell(0,31).getAttribute('aria-pressed'),'true');await set('length',16);assert.equal(await page.locator('#length').inputValue(),'32');assert.match(await page.locator('#status').innerText(),/Not changed/);await page.locator('#prev').click();
+  await set('tempo',133.5);assert.equal(await page.locator('#lcdBpm').innerText(),'133.5');await set('length',32);await page.locator('#next').click();assert.equal(await page.locator('#pageNumber').innerText(),'17-32');await cell(0,31).click();assert.equal(await cell(0,31).getAttribute('aria-pressed'),'true');await set('length',16);assert.equal(await page.locator('#length').inputValue(),'32');assert.match(await page.locator('#status').innerText(),/Not changed/);await page.locator('#prev').click();
   await page.locator('#swing').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await page.locator('#swingValue').innerText(),'50%');
   await page.locator('.track-select').nth(8).click();await set('trackName','Local kick');await page.locator('#type').selectOption('local');await set('sampleId','kick-1');await cell(8,2).click();await page.locator('#mute').click();await page.locator('#solo').click();assert.equal(await page.locator('#mute').getAttribute('aria-pressed'),'true');await page.locator('.track-select').nth(1).click();await page.locator('#solo').click();assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.soloTracks),['t2']);assert.equal(await page.locator('#matrix tr.suppressed').count(),11);await page.locator('.track-select').nth(8).click();await page.locator('#solo').click();assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.soloTracks),['t9']);
   const pending=page.waitForEvent('download');await page.locator('#save').click();const dl=await pending;const saved=readFileSync(await dl.path(),'utf8'),p=importPattern(saved);assert.equal(p.tempo,133.5);assert.equal(p.lengthTicks,3840);assert.equal(p.swing,.5);assert.equal(p.tracks[8].name,'Local kick');assert.deepEqual(p.tracks[8].sample,{source:'local',id:'kick-1'});assert(p.tracks[8].mute&&p.tracks[8].solo);assert.equal(p.tracks[8].events[0].tick,240);
@@ -30,5 +30,23 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   p.tracks[0].name='<img src=x onerror=alert(1)>';p.tracks[0].events=[{tick:0,velocity:100,note:60,gateTicks:60},{tick:1,velocity:100,note:62,gateTicks:60}];await open(JSON.stringify(p),'complex.json');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Opened complex.json.');assert.equal(await page.locator('.track-title').first().innerText(),p.tracks[0].name);assert.equal(await page.locator('img').count(),0);assert.equal(await cell(0,0).innerText(),'2');
   await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'false');await checkLayout();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
   console.log('PASS',name,width,'direct-file matrix, accessible keyboard editing, pages, validated settings, sample references, save/reopen and error retention');await page.close();
- }}finally{await browser.close();}
+ }
+ // Auto density on laptop viewports and subsequent resize; no user preference or transform scaling.
+ for(const viewport of [{width:1440,height:900},{width:1280,height:720},{width:1920,height:1080}]){
+  const page=await browser.newPage({viewport,colorScheme:'dark'});
+  await page.goto(url);
+  const measure=()=>page.evaluate(()=>{
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    return {viewport:innerHeight,width:innerWidth,page:document.documentElement.scrollWidth,deck:rect('.track-deck').bottom,matrixTop:rect('.grid-scroll').top,matrixBottom:rect('.grid-scroll').bottom,stepHeight:rect('.step').height,stepWidth:rect('.step').width,performanceWidth:rect('#exportPerformance').width,memoryWidth:rect('.memory .buttons').width};
+  });
+  const check=d=>{assert(d.page<=d.width+2,JSON.stringify(d));assert(d.deck<=d.matrixTop,JSON.stringify(d));assert(d.matrixBottom<=d.viewport,JSON.stringify(d));assert(d.stepHeight>=24&&d.stepWidth>=24,JSON.stringify(d));assert(Math.abs(d.performanceWidth-d.memoryWidth)<2,JSON.stringify(d));};
+  check(await measure());
+  await page.locator('#example').click();check(await measure());
+  await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}.png`,fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  const mobile=await measure();assert(mobile.page<=mobile.width+2&&mobile.stepHeight>=44&&mobile.stepWidth>=44,JSON.stringify(mobile));
+  await page.close();
+  console.log('PASS',name,viewport.width,viewport.height,'auto density, complete matrix, track controls, full-width performance export and mobile resize');
+ }
+ }finally{await browser.close();}
 }
