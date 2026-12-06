@@ -50,3 +50,8 @@ Standalone SF2.01 bank 0/program 0, twelve fixed slots at MIDI 60–71. Include 
 ## Phase 21 - Automatic Compact Faceplate
 
 One automatic responsive layout, with no view selector, CSS zoom, or saved display preference. Move the selected-track editor above the matrix in document order, compact the header, LCD, control deck and transport, put MIDI and SoundFont exports side by side, and give Export Performance the full memory-panel width. Keep the existing hardware palette, accessible controls, native meter, and mobile matrix scrolling. Validate full matrix visibility at 1280 x 720, 1440 x 900 and 1920 x 1080 in all three browser engines, including resize to mobile. These are targets until CI and screenshot inspection pass. No audio, export format or other instrument changes.
+
+
+### Automatic Window Sizing
+
+Use bounded fluid CSS values based on the available viewport height rather than fixed laptop resolutions. Width breakpoints retain the desktop, tablet, and mobile layouts. The desktop track editor uses two predictable rows, with its status alongside the heading. No whole-page zoom or device detection. When the window is too short, allow normal vertical scrolling instead of shrinking step targets below 24 CSS pixels; narrow layouts retain 44-pixel steps. Test live resize at intermediate and shorter viewports as well as the existing fit targets. No change to audio or exported files.

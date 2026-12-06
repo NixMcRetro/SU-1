@@ -44,6 +44,15 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}-idle.png`,fullPage:true});check(initial);
   await page.locator('#example').click();const example=await measure();console.log('Auto layout example',name,JSON.stringify(example));
   await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}.png`,fullPage:true});check(example);
+  if(viewport.width===1440){
+   // Browser chrome and window resizing change the viewport, not the screen.
+   await page.setViewportSize({width:1365,height:768});const medium=await measure();check(medium);
+   await page.setViewportSize({width:1365,height:650});const short=await measure();
+   assert(short.page<=short.width+2&&short.stepHeight>=24&&short.stepWidth>=24,JSON.stringify(short));
+   assert(short.stepHeight<=medium.stepHeight&&medium.stepHeight<=initial.stepHeight,JSON.stringify({short,medium,initial}));
+   await page.locator('.step').last().scrollIntoViewIfNeeded();assert(await page.locator('.step').last().isVisible());
+   await page.screenshot({path:`artifacts/su1-${name}-auto-short-window.png`,fullPage:true});
+  }
   await page.setViewportSize({width:390,height:844});
   const mobile=await measure();assert(mobile.page<=mobile.width+2&&mobile.stepHeight>=44&&mobile.stepWidth>=44,JSON.stringify(mobile));
   await page.close();
