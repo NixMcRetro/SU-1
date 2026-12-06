@@ -16,7 +16,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
  try{for(const width of [1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],audio=[],unexpected=[];let balanced=false,accept=true,real=false,partial=false;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>accept?d.accept():d.dismiss());
-  const runtime=new Set(['index.html','style.css','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js']);
+  const runtime=new Set(['index.html','style.css','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js','src/soundfont-export.js']);
   await page.route('**/*',async route=>{const u=route.request().url();
     if(u.startsWith(home)){const path=u.slice(home.length)||'index.html';if(runtime.has(path))return route.fulfill({status:200,contentType:path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'application/javascript',body:readFileSync(new URL('../'+path,import.meta.url))});}
     if(u===root+'clips.json')return route.fulfill({json:real?{version:4,clips:[{id:'chirperzz-048',src:'audio/chirperzz-048.mp3',duration:1.01}]}:manifest});

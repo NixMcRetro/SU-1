@@ -76,3 +76,5 @@ th{font:500 12px Arial,sans-serif}th.beat{color:#f2c47b}td.beat{border-left:2px 
 
 /* Make solo routing explicit without hiding or disabling editable steps. */
 #matrix tr.suppressed .step{opacity:.40}#matrix tr.suppressed .track-title{color:#b3b3a8}#matrix tr.suppressed .track-badge{color:#c6c5b9}#matrix tr.soloed .track-badge{color:#ffe3a1;font-weight:700}.track-badge{flex-shrink:0;min-width:23px;text-align:right}
+
+.memory #exportSoundFont{grid-column:1/-1}
