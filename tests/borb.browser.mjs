@@ -17,6 +17,16 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  try{for(const width of [1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],audio=[],unexpected=[];let balanced=false,accept=true,real=false,partial=false;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>accept?d.accept():d.dismiss());
   const runtime=new Set(['index.html','style.css','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js','src/soundfont-export.js','src/performance-export.js']);
+  // Record native buffer scheduling without altering source timing or audio.
+  await page.addInitScript(()=>{
+    const log=[];Object.defineProperty(globalThis,'su1NativeStarts',{value:log});
+    const proto=AudioBufferSourceNode.prototype,original=proto.start;
+    proto.start=function(...args){
+      const b=this.buffer,record={when:args[0]??0,clock:this.context.currentTime,context:this.context.state,duration:b?.duration,channels:b?.numberOfChannels,frames:b?.length,peak:0};
+      if(b)for(let c=0;c<b.numberOfChannels;c++)for(const x of b.getChannelData(c))record.peak=Math.max(record.peak,Math.abs(x));
+      log.push(record);return original.apply(this,args);
+    };
+  });
   await page.route('**/*',async route=>{const u=route.request().url();
     if(u.startsWith(home)){const path=u.slice(home.length)||'index.html';if(runtime.has(path))return route.fulfill({status:200,contentType:path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'application/javascript',body:readFileSync(new URL('../'+path,import.meta.url))});}
     if(u===root+'clips.json')return route.fulfill({json:real?{version:4,clips:[{id:'chirperzz-048',src:'audio/chirperzz-048.mp3',duration:1.01}]}:manifest});
@@ -54,9 +64,10 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     await page.locator('.step[data-track="1"][data-step="8"]').click();await page.locator('#solo').click();
     assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.soloTracks),['t2']);assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.audibleTracks),['t2']);
     await page.locator('#master').evaluate(el=>{el.value='100';el.dispatchEvent(new Event('input',{bubbles:true}));});
+    await page.evaluate(()=>{su1NativeStarts.length=0;});
     await page.locator('#play').click();
     await page.waitForFunction(()=>StepUpDiagnostics.state==='playing');
-    const readings=await page.evaluate(async()=>{let early=0,body=0,late=0,after=0,nEarly=0,nLate=0,nAfter=0;const deadline=performance.now()+12000;while(StepUpDiagnostics.elapsed<2.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){const t=StepUpDiagnostics.elapsed,v=StepUpDiagnostics.rms();if(t>.15&&t<.8){early=Math.max(early,v);nEarly++;}if(t>1.08&&t<1.35)body=Math.max(body,v);if(t>1.35&&t<1.85){late=Math.max(late,v);nLate++;}if(t>2.2){after=Math.max(after,v);nAfter++;}await new Promise(r=>setTimeout(r,10));}return {early,body,late,after,nEarly,nLate,nAfter,elapsed:StepUpDiagnostics.elapsed,state:StepUpDiagnostics.state,hidden:document.hidden};});
+    const readings=await page.evaluate(async()=>{let early=0,body=0,late=0,after=0,nEarly=0,nLate=0,nAfter=0;const deadline=performance.now()+12000;while(StepUpDiagnostics.elapsed<2.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){const t=StepUpDiagnostics.elapsed,v=StepUpDiagnostics.rms();if(t>.15&&t<.8){early=Math.max(early,v);nEarly++;}if(t>1.08&&t<1.35)body=Math.max(body,v);if(t>1.35&&t<1.85){late=Math.max(late,v);nLate++;}if(t>2.2){after=Math.max(after,v);nAfter++;}await new Promise(r=>setTimeout(r,10));}return {early,body,late,after,nEarly,nLate,nAfter,elapsed:StepUpDiagnostics.elapsed,state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped,nativeStarts:su1NativeStarts.slice(),audibleTracks:StepUpDiagnostics.audibleTracks};});
     console.log('Actual #135 MP3',name,width,JSON.stringify(readings));assert(readings.state==='playing'&&readings.elapsed>=2.6&&readings.nEarly>3&&readings.nLate>3&&readings.nAfter>3,'Incomplete measurement');assert(readings.early<.00001&&readings.after<.00001,'Unexpected sound outside solo recording: '+JSON.stringify(readings));assert(readings.body>.001&&readings.late>.001,'Actual MP3 audio absent: '+JSON.stringify(readings));
     await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.rms()<.00001);
   }
