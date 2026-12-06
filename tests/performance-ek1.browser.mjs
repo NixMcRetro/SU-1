@@ -31,9 +31,15 @@ try{
  assert.equal(await page.evaluate(()=>EK1.state.midiOverride),'original');
  await page.evaluate(()=>{const loop=document.querySelector('#midiLoop');loop.checked=false;loop.dispatchEvent(new Event('change',{bubbles:true}));});
  await page.locator('#playMidi').click();
- await page.waitForFunction(()=>EK1.state.transport==='midi'&&EK1.state.sampleKeys>=3&&EK1.outputRms()>.001);
- assert.equal(await page.evaluate(()=>document.querySelector('[data-midi="60"]').dataset.channels?.split(',').length),2,'same-key overlap must survive');
- await page.screenshot({path:'artifacts/su1-ek1-matched-overlap.png',fullPage:true});
+ // The EK-1 lamp timer runs independently of the score/audio scheduler.
+ // Require the exact simultaneous channels and audible output in one poll.
+ const expected=r.notes.filter(n=>n.key===60&&n.start<200).map(n=>n.channel+1).sort((a,b)=>a-b).join(',');
+ const overlap=await page.waitForFunction(channels=>{
+   const state=EK1.state,lamps=document.querySelector('[data-midi="60"]').dataset.channels;
+   if(state.transport==='midi'&&state.scorePosition>.15&&state.scorePosition<.85&&state.sampleKeys===3&&state.sampleVoices>=3&&lamps===channels&&EK1.outputRms()>.001)return {position:state.scorePosition,keys:state.sampleKeys,voices:state.sampleVoices,lamps,rms:EK1.outputRms()};
+ },expected,{timeout:5000});
+ console.log('Matched overlap',JSON.stringify(await overlap.jsonValue()));
+ await page.screenshot({path:'artifacts/su1-ek1-matched-overlap.png',fullPage:false,timeout:1500});
  const late=await page.evaluate(async()=>{
    const deadline=performance.now()+6000;
    while(EK1.state.scorePosition<2.65){if(performance.now()>deadline||EK1.state.transport!=='midi')throw Error('Transport ended before final sample tail');await new Promise(r=>setTimeout(r,10));}
