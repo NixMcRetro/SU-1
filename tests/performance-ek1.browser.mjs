@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {chromium} from 'playwright';
+import {chromium,firefox,webkit} from 'playwright';
 import * as exchange from '../src/exchange.mjs';
 globalThis.StepUpExchange=exchange;
 await import('../src/preview.js');await import('../src/soundfont-export.js');await import('../src/performance-export.js');
@@ -16,7 +16,9 @@ const track=(id,events,pan=0)=>({id,name:'Fixture '+id,type:'sample',sample:{sou
 const pattern={format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:.25,tracks:[track('a',[{tick:0,velocity:127},{tick:120,velocity:127},{tick:1800,velocity:127}],-.4),track('b',[{tick:120,velocity:127}],.4)]};
 const r=StepUpPerformance.exportPerformance(pattern,t=>assets[t.id],1);
 mkdirSync('artifacts',{recursive:true});
-const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
+async function run(engine,type){
+console.log('EK-1 matched performance:',engine);
+const browser=await type.launch({headless:true,...(engine==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}: {})});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:1000}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -39,16 +41,23 @@ try{
    if(state.transport==='midi'&&state.scorePosition>.15&&state.scorePosition<.85&&state.sampleKeys===3&&state.sampleVoices>=3&&lamps===channels&&EK1.outputRms()>.001)return {position:state.scorePosition,keys:state.sampleKeys,voices:state.sampleVoices,lamps,rms:EK1.outputRms()};
  },expected,{timeout:5000});
  console.log('Matched overlap',JSON.stringify(await overlap.jsonValue()));
- await page.screenshot({path:'artifacts/su1-ek1-matched-overlap.png',fullPage:false,timeout:1500});
+ await page.screenshot({path:`artifacts/su1-ek1-matched-${engine}-overlap.png`,fullPage:false,timeout:1500});
  const late=await page.evaluate(async()=>{
    const deadline=performance.now()+6000;
    while(EK1.state.scorePosition<2.65){if(performance.now()>deadline||EK1.state.transport!=='midi')throw Error('Transport ended before final sample tail');await new Promise(r=>setTimeout(r,10));}
    return {position:EK1.state.scorePosition,rms:EK1.outputRms(),keys:EK1.state.sampleKeys,voices:EK1.state.sampleVoices};
  });
  assert(late.position<2.85&&late.rms>.001&&late.keys>0&&late.voices>0,'Late sample tail: '+JSON.stringify(late));
- await page.screenshot({path:'artifacts/su1-ek1-matched-tail.png',fullPage:true});
+ await page.screenshot({path:`artifacts/su1-ek1-matched-${engine}-tail.png`,fullPage:true});
  await page.waitForFunction(()=>EK1.state.transport==='stopped',{}, {timeout:10000});
  await page.waitForFunction(()=>EK1.state.sampleKeys===0&&EK1.state.sampleVoices===0);
  assert.deepEqual(errors,[]);
  console.log('PASS unchanged EK-1 v1.0.2 actual import, overlapping keys, rendered output and final tail',JSON.stringify(late));
 }finally{await browser.close();}
+
+}
+const failures=[];
+for(const [engine,type] of Object.entries({chromium,firefox,webkit})){
+ try{await run(engine,type);}catch(error){console.error(engine,error);failures.push(new Error(engine,{cause:error}));}
+}
+if(failures.length)throw new AggregateError(failures,'EK-1 matched playback failed');
