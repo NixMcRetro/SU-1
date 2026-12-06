@@ -13,7 +13,15 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - name: Fetch unchanged EK-1 MIDI codec and verify Git blob
+        run: |
+          curl --fail --silent --show-error --location --max-time 45 https://raw.githubusercontent.com/NixMcRetro/EK-1/cc3fbf0cb2fa3c4f8e2d45e6d18b2216b938f664/midi.js -o /tmp/ek1-midi.js
+          test "$(git hash-object /tmp/ek1-midi.js)" = 8a1bb89129cc0590bd87a95971aad89941c831d0
       - run: npm test
+        env:
+          SU1_EK1_MIDI: /tmp/ek1-midi.js
+          SU1_PERFORMANCE_ZIP: /tmp/su1-performance.zip
+      - run: unzip -t /tmp/su1-performance.zip
   browser:
     runs-on: ubuntu-latest
     steps:
