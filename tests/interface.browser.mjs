@@ -40,9 +40,10 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     return {viewport:innerHeight,width:innerWidth,page:document.documentElement.scrollWidth,deck:rect('.track-deck').bottom,matrixTop:rect('.grid-scroll').top,matrixBottom:rect('.grid-scroll').bottom,stepHeight:rect('.step').height,stepWidth:rect('.step').width,performanceWidth:rect('#exportPerformance').width,memoryWidth:rect('.memory .buttons').width};
   });
   const check=d=>{assert(d.page<=d.width+2,JSON.stringify(d));assert(d.deck<=d.matrixTop,JSON.stringify(d));assert(d.matrixBottom<=d.viewport,JSON.stringify(d));assert(d.stepHeight>=24&&d.stepWidth>=24,JSON.stringify(d));assert(Math.abs(d.performanceWidth-d.memoryWidth)<2,JSON.stringify(d));};
-  check(await measure());
-  await page.locator('#example').click();check(await measure());
-  await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}.png`,fullPage:true});
+  const initial=await measure();console.log('Auto layout idle',name,JSON.stringify(initial));
+  await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}-idle.png`,fullPage:true});check(initial);
+  await page.locator('#example').click();const example=await measure();console.log('Auto layout example',name,JSON.stringify(example));
+  await page.screenshot({path:`artifacts/su1-${name}-auto-${viewport.width}x${viewport.height}.png`,fullPage:true});check(example);
   await page.setViewportSize({width:390,height:844});
   const mobile=await measure();assert(mobile.page<=mobile.width+2&&mobile.stepHeight>=44&&mobile.stepWidth>=44,JSON.stringify(mobile));
   await page.close();

@@ -141,3 +141,46 @@ th{font:500 12px Arial,sans-serif}th.beat{color:#f2c47b}td.beat{border-left:2px 
 @media(max-width:820px){
  .track-deck{margin:10px 0 0;padding-top:10px}
 }
+
+/* Remove redundant vertical spacing at laptop heights; preserve readable legends. */
+@media(min-width:1051px) and (max-height:920px){
+ body{padding:8px}
+ .nameplate{padding:7px 14px}
+ .brand-mark{font-size:24px}
+ .brand h1{font-size:26px}
+ .faceplate{padding:8px 10px}
+ .control-deck{padding-bottom:6px}
+ .control-group h2{margin-bottom:4px}
+ .buttons{gap:3px}
+ .buttons button,.transport-buttons button,.track-switches button{min-height:27px;padding:3px 5px}
+ .control-group input:not([type=range]),.track-controls input:not([type=range]),select{min-height:28px;padding:3px 5px}
+ .display-main #lcdBpm{font-size:32px}
+ .transport{padding:5px 0}
+ .track-deck{padding:6px 0}
+ .track-controls .slider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px}
+ .track-controls .slider input{grid-column:1/-1;min-height:20px}
+ .track-controls .slider output{text-align:right}
+ .track-controls .local-audio{padding-top:0}
+ .section-bar{margin:6px 0 4px}
+ .track-deck .section-bar{margin:0 0 4px}
+ .grid-scroll{padding:2px}
+ th.track-cell{padding:0}
+ .step,.track-select{height:26px;min-height:26px}
+}
+@media(min-width:1051px) and (max-height:800px){
+ .nameplate{padding:5px 12px}
+ .brand h1{font-size:24px}
+ .brand p{margin-top:3px}
+ .control-deck .control-group,.control-deck .bank-controls{padding:1px 8px}
+ .control-group label{gap:3px}
+ .control-group .length{margin-top:5px}
+ .buttons button{min-height:24px;padding:3px 4px}
+ .control-deck .bank-controls{gap:5px}
+ .display{padding:7px}
+ .display-main{margin:3px 0}
+ .track-controls{gap:4px 6px}
+ .track-notice{margin:0 0 3px;line-height:1.25}
+ .track-deck{padding:4px 0}
+ .step,.track-select{height:24px;min-height:24px}
+ .section-bar{margin:4px 0 3px}
+}
