@@ -115,10 +115,18 @@
       say('SoundFont download requested: '+result.mapping.length+' sample slots, MIDI keys 60–71 (C4–B4). Hold keys for full sounds.');
     }catch(error){say('Could not export SoundFont: '+error.message);}
   });
+  $('exportPerformance').addEventListener('click',()=>{
+    if(loading||preview.state!=='stopped')return;
+    try{
+      const result=StepUpPerformance.exportPerformance(pattern,resolveAudio,Number($('master').value)/100);
+      const url=URL.createObjectURL(StepUpPerformance.packagePerformance(result)),a=el('a');a.href=url;a.download='SU-1-performance.zip';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      say('Matching performance download requested: '+result.notes.length+' sample hits. Unzip and open both files in EK-1.');
+    }catch(error){say('Could not export performance: '+error.message);}
+  });
   $('matrix').addEventListener('keydown',e=>{const b=e.target;if(!b.matches('.step')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const i=Number(b.dataset.track)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),s=Number(b.dataset.step)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);const target=$('matrix').querySelector(`[data-track="${i}"][data-step="${s}"]`);e.preventDefault();if(target&&!target.disabled)target.focus();});
   function lockEditor(){
     const locked=preview.state!=='stopped'||loading;
-    $('exportSoundFont').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
+    $('exportSoundFont').disabled=locked;$('exportPerformance').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
     for(const id of ['tempo','swing','length','example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
     if(locked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
