@@ -48,6 +48,16 @@ jobs:
       - run: npm run test:browser
         env:
           SU1_REAL_MP3: /tmp/su1-fixtures/chirperzz-048.mp3
+      - name: Check out exact unchanged EK-1 v1.0.2 source for interoperability
+        run: |
+          git init -q /tmp/su1-ek1
+          git -C /tmp/su1-ek1 fetch --depth 1 https://github.com/NixMcRetro/EK-1.git cc3fbf0cb2fa3c4f8e2d45e6d18b2216b938f664
+          git -C /tmp/su1-ek1 checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/su1-ek1 rev-parse HEAD)" = cc3fbf0cb2fa3c4f8e2d45e6d18b2216b938f664
+      - name: Play matched performance in unchanged EK-1
+        run: node tests/performance-ek1.browser.mjs
+        env:
+          SU1_EK1_DIR: /tmp/su1-ek1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
