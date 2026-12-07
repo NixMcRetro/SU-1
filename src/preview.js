@@ -39,7 +39,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{
     if(state==='starting'){stop(message);return;}
     if(state!=='playing')return;
     const now=ctx.currentTime,active=segmentAt(now),latest=pending?.plan||plan;
-    position=mapPosition(Math.max(0,now-active.anchor),active.plan,latest);
+    position=mapPosition(Math.max(0,Math.max(now,active.start)-active.anchor),active.plan,latest);
     elapsedAtPause=Math.max(elapsedAtPause,now-clockAnchor);plan=latest;pending=null;segments=[];
     generation++;clear();update('paused');onMeter(0);onNotice(message);
   }
@@ -67,7 +67,7 @@ function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{
   }
   function segmentAt(now){
     while(segments.length>1&&segments[1].start<=now)segments.shift();
-    return segments[0]||{plan,anchor};
+    return segments[0]||{plan,anchor,start:anchor};
   }
   function revise(pattern){
     if(state==='stopped')return false;
