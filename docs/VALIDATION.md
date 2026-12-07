@@ -9,6 +9,6 @@ The development package is an exact Git archive of the tested source tree, inclu
 3. Export a SoundBorb bank and load it using OPEN BANK. Check slot order, permanent numbers and audible sample steps. Network required; direct-file CORS may block remote files. Balanced requires available matching metadata. Never substitute an excluded or unavailable recording.
 4. Export a MIDI pattern and open it in a MIDI player. Samples are not embedded; MIDI preview tones are not General MIDI. Shared active channels and overlapping same-pitch notes require correction.
 5. On a narrow screen, scroll the matrix horizontally and check that track labels and controls remain usable.
-6. If the voice limit warning appears, reduce overlapping notes or long sample tails. Editing is locked while playing or paused; stop before editing.
+6. If the voice limit warning appears, reduce overlapping notes or long sample tails. Steps and mixer/timing controls remain editable during playback or pause; check that the audio clock continues, changes reach subsequent hits, and tails are not cut. Stop before replacing patterns or loading audio.
 
 Automated tests cover browser engines on Linux, not physical Safari/iOS hardware. The dense-loop peak test measures analyser sample peak, not true peak or calibrated loudness. Live SoundBorb network delivery is a separate validation gate; mocked bank fixtures prove logic and audio rendering, not the production server.

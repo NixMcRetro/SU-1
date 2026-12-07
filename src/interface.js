@@ -22,8 +22,8 @@
   function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
   function focusKey(key){if(key){const target=[...$('matrix').querySelectorAll('button')].find(b=>b.dataset.focus===key);target?.focus({preventScroll:true});}}
   function mutate(fn,message,focus){
-    if(preview.state!=='stopped'||loading)return false;
-    try{const p=copy(pattern);fn(p);pattern=valid(p);revision++;render(focus);say(message);return true;}
+    if(preview.state==='starting'||loading)return false;
+    try{const p=copy(pattern);fn(p);const checked=valid(p);const boundary=preview.revise(checked);pattern=checked;revision++;render(focus);say(message+(preview.state==='playing'?(boundary?' Applies at the next loop boundary.':' Applies at the next unscheduled step; existing tails continue.') :''));return true;}
     catch(error){render(focus);say(`Not changed: ${error.message}`);return false;}
   }
   function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
@@ -85,14 +85,14 @@
   });
   bindNumber('channel',(p,n)=>p.tracks[selected].channel=n,'MIDI channel updated.');bindNumber('program',(p,n)=>p.tracks[selected].program=n,'MIDI program updated.');
   $('note').addEventListener('change',e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=0&&n<=127){noteChoices.set(current().id,n);say('New step note updated. Existing notes unchanged.');}else{render();say('Not changed: note must be an integer from 0 to 127.');}});
-  $('sampleId').addEventListener('change',e=>editTrack(t=>{if(t.sample.id!==e.target.value){delete t.sample.sha256;t.sample.id=e.target.value;}},'Sample reference updated. Check the attachment status.'));
-  $('profile').addEventListener('change',e=>editTrack(t=>t.sample.profile=e.target.value,'Sample profile updated.'));
+  $('sampleId').addEventListener('change',e=>preview.state==='stopped'&&editTrack(t=>{if(t.sample.id!==e.target.value){delete t.sample.sha256;t.sample.id=e.target.value;}},'Sample reference updated. Check the attachment status.'));
+  $('profile').addEventListener('change',e=>preview.state==='stopped'&&editTrack(t=>t.sample.profile=e.target.value,'Sample profile updated.'));
   for(const id of ['gain','pan']){$(id).addEventListener('input',e=>$(id+'Value').textContent=id==='gain'?`${e.target.value}%`:fmtPan(Number(e.target.value)/100));$(id).addEventListener('change',e=>editTrack(t=>t[id]=Number(e.target.value)/100,`${id==='gain'?'Level':'Pan'} updated.`));}
   $('mute').addEventListener('click',()=>editTrack(t=>t.mute=!t.mute,'Mute updated.'));
   $('solo').addEventListener('click',()=>{const t=current();if(!t)return;const turnOn=!t.solo||pattern.tracks.some((other,i)=>i!==selected&&other.solo);mutate(p=>p.tracks.forEach((tr,i)=>tr.solo=turnOn&&i===selected),turnOn?'Solo: '+t.name+(t.mute?' (muted; unmute to hear).':'. Other tracks silent.'):'Solo cleared.');});
   $('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
   $('example').addEventListener('click',()=>{if(ask('Replace the current pattern with the example?'))replace(example(),'Example loaded. Press Play to preview MIDI notes.');});
-  $('clear').addEventListener('click',()=>{if(ask('Clear every step in this pattern? Track settings will be retained.'))mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.');});
+  $('clear').addEventListener('click',()=>{if(preview.state!=='stopped'||loading)return;if(ask('Clear every step in this pattern? Track settings will be retained.'))mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.');});
   $('open').addEventListener('click',()=> $('file').click());
   $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision||preview.state!=='stopped'||loading)throw Error('Pattern or transport changed while the file was opening; stop and try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});
   $('save').addEventListener('click',()=>{try{const p=valid(pattern),blob=new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='SU-1-pattern.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);say('Pattern download requested. Sample references only; audio is not included.');}catch(error){say(`Could not save pattern: ${error.message}`);}});
@@ -125,10 +125,12 @@
   });
   $('matrix').addEventListener('keydown',e=>{const b=e.target;if(!b.matches('.step')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const i=Number(b.dataset.track)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),s=Number(b.dataset.step)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);const target=$('matrix').querySelector(`[data-track="${i}"][data-step="${s}"]`);e.preventDefault();if(target&&!target.disabled)target.focus();});
   function lockEditor(){
-    const locked=preview.state!=='stopped'||loading;
+    const locked=preview.state!=='stopped'||loading,editLocked=loading||preview.state==='starting';
     $('exportSoundFont').disabled=locked;$('exportPerformance').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
-    for(const id of ['tempo','swing','length','example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
-    if(locked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
+    for(const id of ['example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
+    for(const id of ['tempo','swing','length'])$(id).disabled=editLocked;
+    if(locked)for(const id of ['type','sampleId','profile','loadSample','unloadSample'])$(id).disabled=true;
+    if(editLocked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
   function paintStep(step){playingStep=step;for(const b of $('matrix').querySelectorAll('.step'))b.classList.toggle('playhead',Number(b.dataset.step)===step);for(let j=0;j<16;j++)$('matrix').tHead?.rows[0].cells[j+1].classList.toggle('playhead',page*16+j===step);}
   const preview=StepUpPreview.createPreview(state=>{
@@ -182,6 +184,6 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause('Playback paused while hidden. Press Play to resume.');});
   window.addEventListener('pagehide',()=>preview.stop());
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
-  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
+  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get pendingEdit(){return preview.pending;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
   render();
 })();

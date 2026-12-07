@@ -55,3 +55,7 @@ One automatic responsive layout, with no view selector, CSS zoom, or saved displ
 ### Automatic Window Sizing
 
 Use bounded fluid CSS values based on the available viewport height rather than fixed laptop resolutions. Width breakpoints retain the desktop, tablet, and mobile layouts. The desktop track editor uses two predictable rows, with its status alongside the heading. No whole-page zoom or device detection. When the window is too short, allow normal vertical scrolling instead of shrinking step targets below 24 CSS pixels; narrow layouts retain 44-pixel steps. Test live resize at intermediate and shorter viewports as well as the existing fit targets. No change to audio or exported files.
+
+## Phase 22 - Live Performance Editing
+
+The transport retains an explicit committed lookahead frontier. Live changes are validated before replacing the editor pattern, then the playback plan changes at an unscheduled step; length changes wait for an old-cycle boundary. Tempo reanchors to the same step without restarting transport. Previously scheduled voices keep their original duration and mixer settings; new voices are bounded against overlapping old tails. During pause, edits apply to the saved phase for resume. An empty or muted pattern can keep looping after live edits; initial Play still requires audible events. Asset replacement, source changes, bulk pattern replacement, and SoundFont/performance export remain stopped-only. Narrow transport/track divider is consolidated. Prior edit-lock decisions above are historical. Native device results pending.
