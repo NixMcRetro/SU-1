@@ -60,8 +60,12 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     partial=false;await page.locator('#bankFile').setInputFiles(payload(actualBank));await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('SoundBorb ready'));
     assert.match(await page.locator('#sampleStatus').innerText(),/#135 - Humans.*1\.\d\d s.*attached/);
     await page.locator('#length').fill('64');await page.locator('#length').press('Tab');
+    // A three-second silent lead-in allows for delayed WebKit timer dispatch
+    // during audio-context startup without weakening the measurement gates.
+    await page.locator('#tempo').fill('60');await page.locator('#tempo').press('Tab');
+    assert.equal(await page.locator('#lcdBpm').innerText(),'60');
     await page.locator('.step[data-track="0"][data-step="0"]').click();await page.locator('#solo').click();
-    await page.locator('.step[data-track="1"][data-step="8"]').click();await page.locator('#solo').click();
+    await page.locator('.step[data-track="1"][data-step="12"]').click();await page.locator('#solo').click();
     assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.soloTracks),['t2']);assert.deepEqual(await page.evaluate(()=>StepUpDiagnostics.audibleTracks),['t2']);
     await page.locator('#master').evaluate(el=>{el.value='100';el.dispatchEvent(new Event('input',{bubbles:true}));});
     await page.evaluate(()=>{su1NativeStarts.length=0;});
@@ -70,14 +74,14 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     await page.evaluate(()=>{
       window.su1Measurement=(async()=>{
         let early=0,body=0,late=0,after=0,nEarly=0,nBody=0,nLate=0,nAfter=0;
-        const deadline=performance.now()+15000;
+        const onset=3,deadline=performance.now()+15000;
         while(StepUpDiagnostics.state!=='playing'&&performance.now()<deadline)await new Promise(r=>setTimeout(r,5));
-        while(StepUpDiagnostics.elapsed<2.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){
+        while(StepUpDiagnostics.elapsed<onset+1.6&&StepUpDiagnostics.state==='playing'&&performance.now()<deadline){
           const t=StepUpDiagnostics.elapsed,v=StepUpDiagnostics.rms();
-          if(t>.15&&t<.8){early=Math.max(early,v);nEarly++;}
-          if(t>1.08&&t<1.35){body=Math.max(body,v);nBody++;}
-          if(t>1.35&&t<1.85){late=Math.max(late,v);nLate++;}
-          if(t>2.2){after=Math.max(after,v);nAfter++;}
+          if(t>.15&&t<onset-.2){early=Math.max(early,v);nEarly++;}
+          if(t>onset+.08&&t<onset+.35){body=Math.max(body,v);nBody++;}
+          if(t>onset+.35&&t<onset+.85){late=Math.max(late,v);nLate++;}
+          if(t>onset+1.2){after=Math.max(after,v);nAfter++;}
           await new Promise(r=>setTimeout(r,10));
         }
         return {early,body,late,after,nEarly,nBody,nLate,nAfter,elapsed:StepUpDiagnostics.elapsed,state:StepUpDiagnostics.state,hidden:document.hidden,dropped:StepUpDiagnostics.dropped,nativeStarts:su1NativeStarts.slice(),audibleTracks:StepUpDiagnostics.audibleTracks};
@@ -85,7 +89,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     });
     await page.locator('#play').click();
     const readings=await page.evaluate(()=>window.su1Measurement);
-    console.log('Actual #135 MP3',name,width,JSON.stringify(readings));assert(readings.state==='playing'&&readings.elapsed>=2.6&&readings.nEarly>3&&readings.nBody>3&&readings.nLate>3&&readings.nAfter>3,'Incomplete measurement');assert(readings.early<.00001&&readings.after<.00001,'Unexpected sound outside solo recording: '+JSON.stringify(readings));assert(readings.body>.001&&readings.late>.001,'Actual MP3 audio absent: '+JSON.stringify(readings));
+    console.log('Actual #135 MP3',name,width,JSON.stringify(readings));assert(readings.state==='playing'&&readings.elapsed>=4.6&&readings.nEarly>3&&readings.nBody>3&&readings.nLate>3&&readings.nAfter>3,'Incomplete measurement');assert(readings.early<.00001&&readings.after<.00001,'Unexpected sound outside solo recording: '+JSON.stringify(readings));assert(readings.body>.001&&readings.late>.001,'Actual MP3 audio absent: '+JSON.stringify(readings));
     await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.rms()<.00001);
   }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2));assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);await page.close();console.log('PASS',name,width,'mock hosted SB-1 bank, slot order, deduplication, confirmation, exclusion, actual sample RMS, explicit profiles, save/reload');
