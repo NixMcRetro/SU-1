@@ -1,7 +1,7 @@
-# StepUp SU-1 v0.9.0
+# StepUp SU-1 v0.9.1
 
-Initial development preview for the McRetro.net instrument family. A standalone, browser-based 12-track sequencer with live step and timing edits, local WAV/MP3 playback, SoundBorb SB-1 bank import, MIDI export, standalone SoundFont export, and matching MIDI/SoundFont performance export for EK-1.
+A small development preview update focused on readability and use. Operating Instructions are now grouped by task, with accurate live-editing and sample-saving guidance. The SoundBorb reload action and MIDI track badges are clearer, inactive steps are easier to distinguish, and links connect the three instruments and Goodies.
 
-No installation is needed to open index.html from the offline ZIP. SoundBorb bank loading requires network access. Browser automation covers Chromium, Firefox, and WebKit on Linux; physical-device listening and live website delivery remain practical acceptance checks. This is a prerelease, not a production stability guarantee.
+The existing sequencer, audio engines, file formats, and automatic layout remain intact. No installation is required; extract the offline ZIP and open index.html. SoundBorb bank loading requires internet access. The archive contains complete corresponding source under GPL-3.0-only, with an adjacent SHA-256 checksum.
 
-The offline ZIP contains the complete corresponding source under GPL-3.0-only. Verify its adjacent SHA-256 checksum before use.
+This is a prerelease. Physical-device listening is separate from automated browser verification.

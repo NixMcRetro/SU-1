@@ -15,6 +15,15 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   const cell=(t,s)=>page.locator(`.step[data-track="${t}"][data-step="${s}"]`);
   const checkLayout=async()=>{const d=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,grid:document.querySelector('.grid-scroll').scrollWidth,gridClient:document.querySelector('.grid-scroll').clientWidth,step:document.querySelector('.step').getBoundingClientRect().width}));assert(d.page<=d.viewport+2,JSON.stringify(d));if(width<=820){assert(d.grid>d.gridClient);assert(d.step>=44,JSON.stringify(d));}};
   assert.equal(await page.locator('.step').count(),192);assert.equal(await page.locator('.track-select').count(),12);assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');await checkLayout();
+  assert.equal(await page.title(),'StepUp SU-1');
+  assert.equal(await page.locator('#reloadBank').innerText(),'RELOAD BORB AUDIO');
+  await page.locator('.help summary').click();
+  assert.equal(await page.locator('.help h2').count(),5);
+  assert.equal(await page.locator('.help p').count(),11);
+  assert.match(await page.locator('.help').innerText(),/Change steps, tempo, swing/);
+  assert.equal(await page.locator('.related-instruments a').count(),3);
+  await checkLayout();
+  await page.locator('.help summary').click();
   await page.screenshot({path:`artifacts/su1-${name}-${width}-empty.png`,fullPage:true});
   await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'true');await page.keyboard.press('ArrowRight');assert(await cell(0,1).evaluate(el=>el===document.activeElement));await page.keyboard.press('Space');assert.equal(await cell(0,1).getAttribute('aria-pressed'),'true');await cell(0,0).click();assert.equal(await cell(0,0).getAttribute('aria-pressed'),'false');
   await page.locator('#example').click();assert.equal(await page.locator('.step[aria-pressed="true"]').count(),31);await checkLayout();await page.screenshot({path:`artifacts/su1-${name}-${width}-example.png`,fullPage:true});
