@@ -4,7 +4,7 @@ A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
 ## Play and Make a Pattern
 
-Development preview 0.9.1 is a candidate for the next release. The hosted and published edition is currently [v0.9.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.9.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+The hosted and published development preview is [v0.9.1](https://github.com/NixMcRetro/SU-1/releases/tag/v0.9.1). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
 Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. The preview uses triangle-wave MIDI tones rather than General MIDI instruments.
 
