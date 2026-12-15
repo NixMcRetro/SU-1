@@ -12,3 +12,9 @@ The development package is an exact Git archive of the tested source tree, inclu
 6. If the voice limit warning appears, reduce overlapping notes or long sample tails. Steps and mixer/timing controls remain editable during playback or pause; check that the audio clock continues, changes reach subsequent hits, and tails are not cut. Stop before replacing patterns or loading audio.
 
 Automated tests cover browser engines on Linux, not physical Safari/iOS hardware. The dense-loop peak test measures analyser sample peak, not true peak or calibrated loudness. Live SoundBorb network delivery is a separate validation gate; mocked bank fixtures prove logic and audio rendering, not the production server.
+
+## Release And Website Deployment
+
+The Foundations workflow runs the exchange and browser jobs in parallel. Both must succeed for the exact candidate commit before any release or website update. The browser job creates the verified offline ZIP and checksum; a ZIP alone is not proof that both jobs passed. Practical Mac acceptance and explicit owner approval are required before merging or publishing the current draft stack.
+
+After approval, validate the final main commit and publish its tested ZIP and checksum as a versioned GitHub release. McRetro.net should consume a pinned release, not a moving branch or a separate implementation. Verify the checksum before extracting, retain the previous pin for rollback, and validate the hosted instrument after deployment. No automatic publication or website deployment is configured yet.
