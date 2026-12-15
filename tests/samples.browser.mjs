@@ -8,7 +8,7 @@ function wav(seconds=.2){const rate=48000,n=Math.round(rate*seconds),b=Buffer.al
 const bytes=wav(),sha=createHash('sha256').update(bytes).digest('hex');
 for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
- try{for(const width of [1280,390]){
+ try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[name==='webkit'?390:1280]:[1280,390]){
  const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
  await page.goto(new URL('../index.html',import.meta.url).href);
  assert(await page.locator('#loadSample').isVisible());

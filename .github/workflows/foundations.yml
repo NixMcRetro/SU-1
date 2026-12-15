@@ -1,6 +1,7 @@
 name: Foundations
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 concurrency:
@@ -52,6 +53,7 @@ jobs:
         run: npm run test:browser
         env:
           SU1_REAL_MP3: /tmp/su1-fixtures/chirperzz-048.mp3
+          SU1_BROWSER_PROFILE: ${{ github.event_name == 'pull_request' && 'core' || 'full' }}
       - name: Check out exact unchanged EK-1 v1.0.2 source for interoperability
         id: ek1checkout
         if: ${{ !cancelled() && steps.su1browser.outcome != 'skipped' }}

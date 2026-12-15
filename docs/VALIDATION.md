@@ -13,8 +13,12 @@ The development package is an exact Git archive of the tested source tree, inclu
 
 Automated tests cover browser engines on Linux, not physical Safari/iOS hardware. The dense-loop peak test measures analyser sample peak, not true peak or calibrated loudness. Live SoundBorb network delivery is a separate validation gate; mocked bank fixtures prove logic and audio rendering, not the production server.
 
+## CI Coverage
+
+Pull requests run the core browser profile: all three engines, desktop and mobile editor checks, automatic density at laptop sizes, one complete audio and export scenario per engine (desktop Chromium and Firefox, mobile WebKit), and matched EK-1 playback. All unit tests, fixture checks, and package verification remain enabled. The full profile also runs the tablet editor scenario, large desktop density checks, and both audio and export widths in every engine. Main pushes and manual workflow dispatches use the full profile; the local `npm run test:browser` command defaults to full. Use `SU1_BROWSER_PROFILE=core npm run test:browser` to reproduce the shorter pull request suite. Both profiles retain the same assertions for every executed scenario; a core run is not full release evidence.
+
 ## Release And Website Deployment
 
-The Foundations workflow runs the exchange and browser jobs in parallel. Both must succeed for the exact candidate commit before any release or website update. The browser job creates the verified offline ZIP and checksum; a ZIP alone is not proof that both jobs passed. Practical Mac acceptance and explicit owner approval are required before merging or publishing the current draft stack.
+The Foundations workflow runs the exchange and browser jobs in parallel. Both must succeed for the exact candidate commit before any release or website update. Full browser profile success is required for the final main commit; a core pull request result alone is insufficient. The browser job creates the verified offline ZIP and checksum; a ZIP alone is not proof that both jobs passed. Practical Mac acceptance and explicit owner approval are required before merging or publishing the current draft stack.
 
 After approval, validate the final main commit and publish its tested ZIP and checksum as a versioned GitHub release. McRetro.net should consume a pinned release, not a moving branch or a separate implementation. Verify the checksum before extracting, retain the previous pin for rollback, and validate the hosted instrument after deployment. No automatic publication or website deployment is configured yet.

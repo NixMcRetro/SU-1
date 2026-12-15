@@ -14,7 +14,7 @@ const actual=process.env.SU1_REAL_MP3?readFileSync(process.env.SU1_REAL_MP3):nul
 if(process.env.CI)assert(actual,'Pinned #135 MP3 fixture required in CI');
 for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
- try{for(const width of [1280,390]){
+ try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[name==='webkit'?390:1280]:[1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],audio=[],unexpected=[];let balanced=false,accept=true,real=false,partial=false;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>accept?d.accept():d.dismiss());
   const runtime=new Set(['index.html','style.css','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js','src/soundfont-export.js','src/performance-export.js']);
   // Record native buffer scheduling without altering source timing or audio.

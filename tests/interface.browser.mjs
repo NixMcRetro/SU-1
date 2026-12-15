@@ -7,10 +7,11 @@ mkdirSync('artifacts',{recursive:true});
 const url=new URL('../index.html',import.meta.url).href;
 for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true});
- try{for(const width of [1280,768,390]){
+ try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[1280,390]:[1280,768,390]){
   const page=await browser.newPage({viewport:{width,height:1000},colorScheme:width===390?'dark':'light',acceptDownloads:true});
   const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   page.on('dialog',d=>d.accept());await page.goto(url);
+  if(width===390){const lines=await page.evaluate(()=>[getComputedStyle(document.querySelector('.transport')).borderBottomWidth,getComputedStyle(document.querySelector('.track-deck')).borderTopWidth]);assert.deepEqual(lines,['1px','0px']);}
   const cell=(t,s)=>page.locator(`.step[data-track="${t}"][data-step="${s}"]`);
   const checkLayout=async()=>{const d=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,grid:document.querySelector('.grid-scroll').scrollWidth,gridClient:document.querySelector('.grid-scroll').clientWidth,step:document.querySelector('.step').getBoundingClientRect().width}));assert(d.page<=d.viewport+2,JSON.stringify(d));if(width<=820){assert(d.grid>d.gridClient);assert(d.step>=44,JSON.stringify(d));}};
   assert.equal(await page.locator('.step').count(),192);assert.equal(await page.locator('.track-select').count(),12);assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');await checkLayout();
@@ -32,7 +33,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   console.log('PASS',name,width,'direct-file matrix, accessible keyboard editing, pages, validated settings, sample references, save/reopen and error retention');await page.close();
  }
  // Auto density on laptop viewports and subsequent resize; no user preference or transform scaling.
- for(const viewport of [{width:1440,height:900},{width:1280,height:720},{width:1920,height:1080}]){
+ for(const viewport of (process.env.SU1_BROWSER_PROFILE==='core'?[{width:1440,height:900},{width:1280,height:720}]:[{width:1440,height:900},{width:1280,height:720},{width:1920,height:1080}])){
   const page=await browser.newPage({viewport,colorScheme:'dark'});
   await page.goto(url);
   const measure=()=>page.evaluate(()=>{
@@ -53,6 +54,8 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
    await page.locator('.step').last().scrollIntoViewIfNeeded();assert(await page.locator('.step').last().isVisible());
    await page.screenshot({path:`artifacts/su1-${name}-auto-short-window.png`,fullPage:true});
   }
+  await page.setViewportSize({width:768,height:1000});
+  const tablet=await measure();assert(tablet.page<=tablet.width+2&&tablet.stepHeight>=44&&tablet.stepWidth>=44,JSON.stringify(tablet));
   await page.setViewportSize({width:390,height:844});
   const mobile=await measure();assert(mobile.page<=mobile.width+2&&mobile.stepHeight>=44&&mobile.stepWidth>=44,JSON.stringify(mobile));
   await page.close();

@@ -5,10 +5,9 @@ import {mkdirSync} from 'node:fs';
 mkdirSync('artifacts',{recursive:true});
 for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
- try{for(const width of [1280,390]){
+ try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[name==='webkit'?390:1280]:[1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},colorScheme:width===390?'dark':'light'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.goto(new URL('../index.html',import.meta.url).href);
-  if(width===390){const lines=await page.evaluate(()=>[getComputedStyle(document.querySelector('.transport')).borderBottomWidth,getComputedStyle(document.querySelector('.track-deck')).borderTopWidth]);assert.deepEqual(lines,['1px','0px']);}
   await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&document.querySelector('#status').textContent.includes('Add an unmuted'));
   await page.locator('#example').click();await page.locator('#play').click();
   await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001,null,{timeout:15000});

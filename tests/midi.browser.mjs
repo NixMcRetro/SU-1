@@ -5,7 +5,7 @@ import {readFileSync,mkdirSync} from 'node:fs';
 mkdirSync('artifacts',{recursive:true});
 for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true});
- try{for(const width of [1280,390]){
+ try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[name==='webkit'?390:1280]:[1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.goto(new URL('../index.html',import.meta.url).href);
