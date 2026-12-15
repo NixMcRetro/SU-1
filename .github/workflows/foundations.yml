@@ -2,11 +2,17 @@ name: Foundations
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_version:
+        description: 'Exact version to publish from main (blank runs verification only)'
+        type: string
+        required: false
+        default: ''
   push:
     branches: [main]
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.publish_version != '' && '-publish' || '' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_version == '' }}
 permissions:
   contents: read
 jobs:
@@ -88,3 +94,46 @@ jobs:
           name: SU-1-tested-offline-package
           path: package/
           if-no-files-found: error
+
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_version != '' && github.actor == 'NixMcRetro' && github.triggering_actor == 'NixMcRetro'
+    needs: [exchange, browser]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: SU-1-tested-offline-package
+          path: package
+      - name: Publish exact tested development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.publish_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$REQUESTED_VERSION" = "$version"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          (cd package && sha256sum -c SU-1-offline.zip.sha256)
+          python3 scripts/verify-package.py package/SU-1-offline.zip
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          else
+            status=$?
+            test "$status" = 2
+          fi
+          grep -Fxq "# StepUp SU-1 $tag" RELEASE-NOTES.md
+          zip="SU-1-$tag-offline.zip"
+          mv package/SU-1-offline.zip "$zip"
+          sha256sum "$zip" > "$zip.sha256"
+          gh release create "$tag" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "StepUp SU-1 $tag" --notes-file RELEASE-NOTES.md --prerelease
