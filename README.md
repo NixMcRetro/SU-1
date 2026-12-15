@@ -2,13 +2,31 @@
 
 A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
-Development preview 0.9.0. Open `index.html` directly. Edit 12 tracks and 16-step pages (up to 64 steps), change tempo/swing, and save or open validated JSON patterns. Press EXAMPLE and PLAY for generic triangle-wave MIDI notes, not General MIDI instruments.
+## Play and Make a Pattern
 
-To use local audio, select a track and press the always-visible OPEN AUDIO button. Successful loading automatically sets a MIDI or SoundBorb track to Local sample. Populated tracks require explicit confirmation before source conversion: timing and velocity remain, but MIDI pitch and gate information is discarded when converting to samples. Cancelling or failed attachment leaves the pattern intact. Stop playback before replacing patterns, changing sample references, or loading audio. Audio files remain on the device. Pattern JSON stores the ID and SHA-256, not the sound; reattach matching audio after reopening in a new session. Files are limited to 16 MiB encoded, 30 seconds decoded, mono/stereo, and a shared 64 MiB decoded-memory budget. Unresolved samples are reported, never silently substituted. OPEN BANK loads an exported SoundBorb bank using approved catalogue IDs and fixed McRetro.net URLs. Choose Original or Balanced first; unavailable Balanced fails explicitly. Bank import creates fresh tracks in slot order (null slots remain empty), with confirmation before replacing an edited pattern. Tempo, length and swing remain. LOAD BORB AUDIO resolves SoundBorb references in reopened patterns. Network access required; local-file CORS restrictions can prevent fetching. Bank audio is session-only. EXPORT MIDI saves one cycle of audible MIDI tracks as SMF format 0, 480 PPQN, preserving tempo, swing, pitch, velocity, gate, program, channel volume and pan. Samples are omitted with confirmation; keep the JSON pattern. Conflicting channels and overlapping notes of the same pitch are rejected explicitly. Channel 10 may be interpreted as drums. Live sync is future work. The audio preview is intentionally conservative in level and limited to 32 scheduled/active voices and 512 audible events per pattern. Pause does not retrigger interrupted notes. See GitHub Releases for approved versioned packages.
+Development preview 0.9.1 is a candidate for the next release. The hosted and published edition is currently [v0.9.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.9.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+
+Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. The preview uses triangle-wave MIDI tones rather than General MIDI instruments.
+
+## Samples and SoundBorb
+
+Select a track and choose **OPEN AUDIO** to attach a recording. This sets its source to Local sample when necessary. Converting a populated track requires confirmation; timing and velocity stay, but MIDI pitch and note length are discarded. Cancelling or a failed attachment leaves the pattern intact.
+
+Pattern JSON stores sample IDs and SHA-256 references, not the recordings. Reattach matching audio after reopening in a new session. Local audio stays on your device. Files are limited to 16 MiB encoded, 30 seconds decoded, mono or stereo, with a shared 64 MiB decoded-memory budget.
+
+Export a bank from [SoundBorb SB-1](https://mcretro.net/projects/sb-1/), choose Original or Balanced, and select **OPEN BANK**. Import preserves slot order and empty slots, replacing tracks after confirmation when needed. Tempo, length, and swing stay the same. **RELOAD BORB AUDIO** resolves SoundBorb references from a saved pattern; network access is required, and local-file CORS restrictions may block requests. Balanced audio is never silently replaced with Original.
+
+## Export MIDI
+
+**EXPORT MIDI** saves one cycle of audible MIDI tracks as SMF format 0 at 480 PPQN, preserving tempo, swing, pitch, velocity, gate, program, channel volume, and pan. Samples are omitted with confirmation. Keep the JSON pattern and recordings separately. Conflicting channels and overlapping same-pitch notes are rejected; channel 10 may be interpreted as drums. Live MIDI synchronisation is not supported.
+
+## Technical Information
+
+The preview supports up to 32 scheduled or active voices and 512 audible events per pattern. Pausing does not retrigger interrupted notes on resume. The following sections describe exports, mixer behaviour, and live editing in more detail.
 
 Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`). `npm run build` regenerates the classic-script exchange API.
 
-Website: https://mcretro.net/homepages/su-1/ (initial deployment pending).
+Website: https://mcretro.net/projects/su-1/
 
 See [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md). GNU GPL v3.0 (GPL-3.0-only); see LICENSE.
 
@@ -18,13 +36,25 @@ Output level is now calculated from the repeating pattern's estimated overlappin
 
 SOLO now isolates one track per click; imported patterns with multiple solo flags retain them until SOLO is used. Muted/solo-excluded rows are marked and dimmed. SoundBorb imports reject partial HTTP responses and decoded durations substantially inconsistent with catalogue metadata; track status shows the decoded duration. Playback uses the full decoded recording, not step length.
 
-EXPORT SOUNDFONT builds a standard 16-bit PCM SF2.01 bank with one melodic preset (bank 0, program 0). Track slots 1-12 map to MIDI keys 60-71; empty/MIDI slots remain silent. All sample tracks must have attached audio; mute/solo, levels and pan do not alter the kit. Stereo uses linked left/right samples. Source audio is not modified; decoded PCM is quantised to 16-bit, with uniform attenuation only if necessary to avoid clipping. Hold the key to hear the entire unlooped recording; note-off may cut it short. This standalone kit does not include a matching MIDI performance.
+## SoundFont Export
 
-EXPORT PERFORMANCE creates a standard ZIP with a matched SMF format 0, SF2.01 bank, and human-readable mapping. Load both in EK-1 with Original instruments and original tempo. One sample-only cycle plus full natural tails; overlapping hits on the same slot use separate melodic channels to avoid EK-1's same-channel/key replacement. Muted, solo-excluded, zero-gain and empty tracks are omitted. Audible generic MIDI tracks are explicitly rejected (export separately). Slot keys remain 60-71, bank/program 0. Preview gain, master, conservative overlap scale, stereo pan and edge fades are baked into stereo PCM; MIDI velocities remain editable. Synth velocity curves, output trim, effects, envelopes, timing jitter and voice limits may differ; this is not a bit-identical audio render. MIDI loop includes the exported tail, not the original grid boundary. Extreme overlap, missing audio, unsupported rates, and excessive memory are rejected. Standalone MIDI, SoundFont, and JSON exports are unchanged. No source recording is modified. See the ZIP read-me for slot provenance and channels.
+EXPORT SOUNDFONT builds a standard 16-bit PCM SF2.01 bank with one melodic preset (bank 0, program 0). Track slots 1-12 map to MIDI keys 60-71; empty/MIDI slots remain silent. All sample tracks must have attached audio; mute/solo, levels and pan do not alter the kit. Stereo uses linked left/right samples. Source audio is not modified; decoded PCM is quantised to 16-bit, with uniform attenuation only if necessary to avoid clipping. 
 
+Hold the key to hear the entire unlooped recording; note-off may cut it short. This standalone kit does not include a matching MIDI performance.
+
+## Performance Export
+
+EXPORT PERFORMANCE creates a standard ZIP with a matched SMF format 0, SF2.01 bank, and human-readable mapping. Load both in EK-1 with Original instruments and original tempo. One sample-only cycle plus full natural tails; overlapping hits on the same slot use separate melodic channels to avoid EK-1's same-channel/key replacement. Muted, solo-excluded, zero-gain, and empty tracks are omitted. Audible generic MIDI tracks are explicitly rejected (export separately). Slot keys remain 60-71, bank/program 0.
+
+ Preview gain, master, conservative overlap scale, stereo pan and edge fades are baked into stereo PCM; MIDI velocities remain editable. Synth velocity curves, output trim, effects, envelopes, timing jitter and voice limits may differ; this is not a bit-identical audio render. MIDI loop includes the exported tail, not the original grid boundary. 
+
+Extreme overlap, missing audio, unsupported rates, and excessive memory are rejected. Standalone MIDI, SoundFont, and JSON exports are unchanged. No source recording is modified. See the ZIP read-me for slot provenance and channels.
+
+
+## Interface
 
 The interface automatically adapts to available browser width and height. On desktop, the selected-track controls sit above the matrix, with compact spacing on short laptop viewports. Mobile retains larger step targets and horizontal matrix scrolling. No separate display mode or zoom override.
 
-### Live Pattern Editing
+## Live Pattern Editing
 
 While playing or paused, edit individual steps, select tracks, adjust tempo, swing, track level, pan, mute, and solo. Playing edits take effect at the next unscheduled step; a length change waits for the next loop boundary. Already scheduled hits and natural tails continue with their original settings. Mixer changes affect subsequent hits, not sounding tails. Stop before replacing patterns, changing sample references, loading audio, or exporting SoundFont/performance files. Hidden tabs still pause playback. No external MIDI synchronisation is provided.
