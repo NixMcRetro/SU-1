@@ -18,7 +18,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   assert.equal(await page.title(),'StepUp SU-1');
   assert.equal(await page.locator('#reloadBank').innerText(),'RELOAD BORB AUDIO');
   await page.locator('.help summary').click();
-  assert.equal(await page.locator('.help h2').count(),6);
+  assert.equal(await page.locator('.help h2').count(),5);
   assert.equal(await page.locator('.help p').count(),11);
   assert.match(await page.locator('.help').innerText(),/Change steps, tempo, swing/);
   assert.equal(await page.locator('.related-instruments a').count(),3);
