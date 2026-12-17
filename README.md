@@ -24,9 +24,9 @@ Export a bank from [SoundBorb SB-1](https://mcretro.net/projects/sb-1/), choose 
 
 The preview supports up to 32 scheduled or active voices and 512 audible events per pattern. Pausing does not retrigger interrupted notes on resume. The following sections describe exports, mixer behaviour, and live editing in more detail.
 
-Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`). `npm run build` regenerates the classic-script exchange API.
+Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`).
 
-Website: https://mcretro.net/projects/su-1/
+In the [v0.9.1 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.9.1), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.9.1/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.9.1/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
 
 See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 
