@@ -28,13 +28,17 @@ Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests us
 
 Website: https://mcretro.net/projects/su-1/
 
-See [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md). GNU GPL v3.0 (GPL-3.0-only); see LICENSE.
+See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 
 The transport reports skipped events when the 32-voice cap is reached. Reduce overlapping notes or long sample tails if this appears. See [practical validation and offline packaging](docs/VALIDATION.md).
 
 Output level is now calculated from the repeating pattern's estimated overlapping peak bounds, with a maximum +12 dB sample boost and conservative 0.60 sample-peak budget. Original audio files and pattern data remain unchanged. The output meter reports measured analyser sample peak, not device volume or true peak.
 
 SOLO now isolates one track per click; imported patterns with multiple solo flags retain them until SOLO is used. Muted/solo-excluded rows are marked and dimmed. SoundBorb imports reject partial HTTP responses and decoded durations substantially inconsistent with catalogue metadata; track status shows the decoded duration. Playback uses the full decoded recording, not step length.
+
+## Licence and Sample Rights
+
+The SU-1 application is licensed under [GPL-3.0-only](LICENSE). Recordings you import, including SoundBorb samples, keep their own terms. SoundFont and performance exports include audio, so check that you have permission to share each recording before distributing a bank or ZIP.
 
 ## SoundFont Export
 
