@@ -1,7 +1,7 @@
 /* MMS-1 sits on the existing nameplate. The cabinet supplies the key colours. */
 #mms {
   --lamp:#ffbc55; --plastic:var(--button); --key-ink:#202622;
-  display:flex; align-items:center; gap:7px; font:700 11px/1.2 Arial,sans-serif;
+  display:flex; align-items:center; gap:4px; font:700 11px/1.2 Arial,sans-serif;
   color:#efece1; letter-spacing:.04em; margin-left:auto; min-width:0;
 }
 #mms[data-instrument=ek] { --lamp:#a9dbbc; --plastic:#c9cdc7 }
@@ -62,4 +62,36 @@
 @media(max-width:740px){
   #mms .memory {flex-direction:column;gap:2px}
   #mms .memory::before{content:'MMS-1';color:var(--lamp);letter-spacing:.05em}
+}
+
+/* Keep the next action on the instrument, beside its working controls. */
+.mms-guide {
+  --highlight:#ff9a76;
+  display:flex;align-items:center;gap:8px 16px;padding:7px 15px;
+  font:13px/1.35 Arial,sans-serif;color:#eeede2;background:#282d2b;
+  border-bottom:1px solid #626660;
+}
+.mms-guide[data-instrument=ek]{--highlight:#a9dbbc}
+.mms-guide strong{color:var(--highlight);font-size:12px;text-transform:uppercase;letter-spacing:.065em;white-space:nowrap}
+.mms-guide span{flex:1}
+.mms-guide button{
+  background:var(--highlight);color:#202622;cursor:pointer;border:1px solid #1a1e1c;
+  box-shadow:inset 0 1px #fff8,inset 0 -3px #15171148;border-radius:2px;
+  font:700 12px/1.25 Arial,sans-serif;text-transform:uppercase;min-height:34px;
+  padding:5px 12px 7px;
+}
+.mms-guide button[hidden]{display:none}
+.mms-guide button:disabled{cursor:default;background:#868981;color:#282b28}
+.mms-guide button:hover:enabled{filter:brightness(1.1)}
+.mms-guide button:active{transform:translateY(1px)}
+.mms-guide[data-instrument=su]{
+  --highlight:#efbc73;flex-direction:column;align-items:stretch;
+  gap:6px;background:transparent;border:0;padding:0;
+}
+@media(max-width:820px){
+  .mms-guide,.mms-guide[data-instrument=su]{
+    flex-direction:column;align-items:stretch;gap:5px;padding:9px 12px;
+  }
+  .mms-guide[data-instrument=su] span{min-height:2.7em}
+  .mms-guide button{min-height:44px}
 }

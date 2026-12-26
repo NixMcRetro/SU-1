@@ -9,7 +9,7 @@
   };
   const makeId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n=>n.toString(16).padStart(8,'0')).join('');
   function fresh(name='My Bird Jam') {
-    return {format:'mms-1', version:1, id:makeId(), revision:0, name, master:50};
+    return {format:'mms-1', version:1, id:makeId(), revision:0, name, master:100};
   }
   function slots(pattern) {
     return Array.from({length:12}, (_,i)=>{
@@ -73,6 +73,20 @@
       tx.onabort=()=>reject(tx.error || Error('Save failed. Export a copy.'));
     });
   }
+  // Match the performance exporter's solo/mute rules. A MIDI or local row
+  // cannot travel as part of an automatically generated bird backing.
+  function beatInfo(project) {
+    const tracks=project.pattern?.tracks||[];
+    const pads=slots(project.pattern).filter(Boolean).length;
+    const solo=tracks.some(t=>t.solo);
+    const rows=tracks.filter(t=>t.events.length && !t.mute && t.gain>0 && (!solo||t.solo));
+    const hits=rows.reduce((sum,t)=>sum+t.events.length,0);
+    const issue=rows.some(t=>t.sample?.source!=='soundborb')?'Mute MIDI and local rows in SU-1 to send a bird beat.':
+      hits && !project.master?'Turn up SU-1 volume to send your beat.':
+      !hits && tracks.some(t=>t.sample?.source==='soundborb' && t.events.length)?
+        'Check Mute, Solo and Level in SU-1. No pad hits are audible.':'';
+    return {pads,hits,issue,ready:!!hits&&!issue};
+  }
   async function mount(key,adapter) {
     // Standalone downloads and mirrors have no sibling routes.
     if(!/^https?:$/.test(location.protocol)||!location.pathname.startsWith('/projects/'+key+'-1/')) return;
@@ -95,6 +109,45 @@
       </dialog>`;
     const plate=document.querySelector('.instrument .nameplate');
     plate.insertBefore(bar,plate.lastElementChild);
+    const guide=document.createElement('section');
+    guide.className='mms-guide';
+    guide.dataset.instrument=key;
+    guide.setAttribute('aria-label','Studio workflow');
+    guide.innerHTML='<strong></strong><span></span><button type="button" hidden></button>';
+    const [step,hint,next]=guide.children;
+    step.textContent={sb:'1 · Choose sounds',su:'2 · Build a beat',ek:'3 · Play along'}[key];
+    if(key==='su'){
+      const tools=document.getElementById('bankTools');
+      tools.open=false;
+      tools.before(guide);
+    } else plate.after(guide);
+    function guideProject(){
+      const {pads,hits,issue,ready}=beatInfo(p);
+      const kit=pads+(pads===1?' pad':' pads');
+      let action='',target='',message;
+      if(key==='sb'){
+        message=pads?'Tap a pad to hear it. Pick a library sound and press Set to replace it.':
+          'Select an empty pad, choose a library sound and press Set.';
+        if(pads){action='Send '+kit+' to SU-1 →';target='su';}
+      } else if(!pads){
+        message=key==='su'?'Each SB-1 pad becomes a row here.':'Bring in pads from SB-1 or a beat from SU-1.';
+        action='Choose sounds in SB-1';target='sb';
+      } else if(key==='su'){
+        message=issue || (ready ? kit+' · '+hits+(hits===1?' hit':' hits')+'. Press Play to listen.':
+          kit+' loaded. Tap squares in a row, then press Play.');
+        action='Send beat to EK-1 →';
+        if(ready)target='ek';
+      } else {
+        message=ready?'Press Play beat, then play the keys. Use Bird keys for your pads on C4–B4.':
+          (issue || 'Press Bird keys to play your pads on C4–B4.');
+        if(!ready){action=issue?'Edit beat in SU-1':'Build a beat in SU-1';target='su';}
+      }
+      hint.textContent=message;
+      next.hidden=!action;
+      next.disabled=!target;
+      next.textContent=action;
+      next.onclick=target?()=>go(target):null;
+    }
     const find=q=>bar.querySelector(q);
     const dialog=find('dialog');
     find('.memory').onclick=()=>{
@@ -119,6 +172,7 @@
     let db,p=fresh(),ready=false,previous='',chain=Promise.resolve(),timer;
     const name=find('input');
     function describe() {
+      guideProject();
       const pat=p.pattern;
       find('.memory').title='MMS-1 · '+p.name;
       find('.session span').textContent=p.name+' · '+slots(pat).filter(Boolean).length+' sounds'+
@@ -199,7 +253,7 @@
     };
     name.value=p.name;
     describe();
-    bar.inert=true;
+    guide.inert=bar.inert=true;
     try {
       db=await database();
       const list=await new Promise((resolve,reject)=>{
@@ -217,7 +271,7 @@
         describe();
         status('Opening project…');
         const message=await adapter.load(p,(label,fn)=>{
-          const b=button('.extras',label.startsWith('Bird')?'Bird keys':'Backing',fn);
+          const b=button('.extras',label.startsWith('Bird')?'Bird keys':'► Play beat',fn);
           b.title=label;
           b.setAttribute('aria-label',label);
           return b;
@@ -235,7 +289,7 @@
         bar.after(reset);return;
       }
     }
-    bar.inert=false;
+    guide.inert=bar.inert=false;
     function changed(){
       clearTimeout(timer);
       timer=setTimeout(()=>save().catch(report),350);
@@ -244,5 +298,5 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)save().catch(report);});
     window.addEventListener('pageshow',e=>{if(e.persisted && p.revision) location.reload();});
   }
-  window.MMS={mount,build,slots};
+  window.MMS={mount,build,slots,beatInfo};
 })();
