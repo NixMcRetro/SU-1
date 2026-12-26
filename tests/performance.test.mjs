@@ -23,3 +23,14 @@ test('studio kits include unprogrammed bird pads without extra MIDI hits',()=>{
   assert.deepEqual(studio.midi,regular.midi);
   assert(studio.soundfont.length>regular.soundfont.length);
 });
+
+test('studio backing level travels in MIDI and leaves the live kit at full level',()=>{
+  const render=(master,options)=>exportPerformance(p(),ref=>assets[ref.id],master,options);
+  const full=render(1,{livePads:true,separateLevel:true});
+  const quiet=render(.25,{livePads:true,separateLevel:true});
+  assert.deepEqual(full.soundfont,quiet.soundfont);
+  assert.notDeepEqual(full.midi,quiet.midi);
+  const ordinary=render(.25);
+  assert.deepEqual(ordinary,render(.25,{separateLevel:false}));
+  assert.notDeepEqual(ordinary.soundfont,quiet.soundfont);
+});

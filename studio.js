@@ -39,13 +39,28 @@
   }
   function demo() {
     const p=fresh('First Flock');
-    p.pattern=build(null,['beep-boop-004','beep-boop-001','beep-boop-003','beep-boop-002'],'original');
-    ['#004 Clicks','#001 Chirps','#003 Imitations','#002 Imitations'].forEach((name,i)=>{
-      p.pattern.tracks[i].name=name;
-    });
+    // Two bars of call and response. Each pad gets a turn, with space for live keys.
+    const kit=[
+      ['beep-boop-004','#004 Clicks',[0,8,16,24]],
+      ['beep-boop-001','#001 Chirps',[4,12,20,28]],
+      ['beep-boop-003','#003 Imitations',[2,10,18,26]],
+      ['beep-boop-002','#002 Imitations',[6,22]],
+      ['beep-boop-013','#013 Clicks',[14,30]],
+      ['chips-here-064','#230 Chirps',[3,19]],
+      ['chirperz-038','#269 Imitations',[7]],
+      ['noiezes-009','#069 Squawks & Squeals',[11]],
+      ['chirperzz-033','#120 Chirps',[15]],
+      ['blerckerz-003','#029 Chirps',[21]],
+      ['chips-here-040','#207 Clicks',[25]],
+      ['chirps-sleep-002','#338 Chirps',[31]]
+    ];
+    p.pattern=build(null,kit.map(([id])=>id),'original');
     p.pattern.tempo=108;
-    [[0,4,8,12],[2,7,10],[5,13],[11,15]].forEach((steps,i)=>{
-      p.pattern.tracks[i].events=steps.map(t=>({tick:t*120,velocity:t%4?82:106}));
+    p.pattern.lengthTicks=32*p.pattern.stepTicks;
+    kit.forEach(([,name,steps],i)=>{
+      const track=p.pattern.tracks[i];
+      track.name=name;
+      track.events=steps.map(t=>({tick:t*p.pattern.stepTicks,velocity:t%4?82:106}));
     });
     return p;
   }
@@ -57,7 +72,23 @@
       req.onerror=()=>reject(req.error);
     });
   }
-  function commit(db,p) {
+  // Prune and list in one transaction so a concurrent edit cannot be lost.
+  function listProjects(db) {
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('projects','readwrite'), store=tx.objectStore('projects');
+      const read=store.getAll(), list=[], now=Date.now();
+      read.onsuccess=()=>{
+        for(const item of read.result) {
+          if([7,30,90].includes(item.expiryDays) && Number.isFinite(item.updated) &&
+              item.updated>0 && now-item.updated>=item.expiryDays*86400000) store.delete(item.id);
+          else list.push(item);
+        }
+      };
+      tx.oncomplete=()=>resolve(list);
+      tx.onabort=()=>reject(tx.error || Error('Cannot list projects.'));
+    });
+  }
+  function commit(db,p,remove=false) {
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('projects','readwrite'), store=tx.objectStore('projects');
       const read=store.get(p.id);
@@ -67,9 +98,10 @@
           tx.abort();
           return;
         }
-        store.put({...p, revision:p.revision+1, updated:Date.now()});
+        if(remove) store.delete(p.id);
+        else store.put({...p, revision:p.revision+1, updated:Date.now()});
       };
-      tx.oncomplete=()=>{p.revision++;resolve();};
+      tx.oncomplete=()=>{if(!remove) p.revision++;resolve();};
       tx.onabort=()=>reject(tx.error || Error('Save failed. Export a copy.'));
     });
   }
@@ -104,7 +136,18 @@
         <label>Project name<input maxlength="60"></label>
         <div class="files"><button data-save>Export project</button><button data-open>Open project</button></div>
         <input hidden type="file" accept=".json">
-        <p>Saved in this browser. Projects reference recordings. Keep local samples separately.</p>
+        <div class="storage">
+          <label>Auto-delete after last edit
+            <select data-expiry>
+              <option value="0">Keep indefinitely</option>
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </label>
+          <button type="button" data-delete hidden>Delete</button>
+        </div>
+        <p>Saved in this browser. Expired projects are removed when the studio opens. Export a backup and keep local samples separately.</p>
         <div class="message" aria-live="polite"></div><div class="recent"></div>
       </dialog>`;
     const plate=document.querySelector('.instrument .nameplate');
@@ -171,7 +214,30 @@
       b.onclick=fn; find(parent).append(b); return b;
     };
     let db,p=fresh(),ready=false,previous='',chain=Promise.resolve(),timer;
-    const name=find('input');
+    const name=find('input'), expiry=find('[data-expiry]'), remove=find('[data-delete]');
+    async function deleteProject(item,row) {
+      if(!db || !item.revision) return;
+      const current=item===p;
+      const title=current?name.value:item.name;
+      if(!confirm('Delete “'+title+'” from this browser? This cannot be undone.')) return;
+      try {
+        if(current) {
+          clearTimeout(timer);
+          bar.inert=true;
+          await chain.catch(()=>{});
+        }
+        await commit(db,item,true);
+        if(current) {
+          ready=false;
+          location.replace(location.pathname);
+        } else {
+          row.remove();
+          status('Project deleted.');
+        }
+      } catch(e) {bar.inert=false;report(e);}
+    }
+    remove.onclick=()=>deleteProject(p);
+    expiry.onchange=()=>save(true).catch(report);
     function describe() {
       guideProject();
       const pat=p.pattern;
@@ -181,9 +247,10 @@
     }
     function snapshot() {
       p.name=name.value.trim().slice(0,60)||'My Bird Jam';
+      p.expiryDays=Number(expiry.value);
       adapter.read(p);
       describe();
-      return JSON.stringify([p.name,p.pattern,p.master,p.keyboard]);
+      return JSON.stringify([p.name,p.pattern,p.master,p.keyboard,p.expiryDays]);
     }
     function save(force=false) {
       chain=chain.catch(()=>{}).then(async()=>{
@@ -192,6 +259,7 @@
         if(data===previous && (!force || p.revision)) return;
         if(!db) throw Error('Local storage unavailable. Export a project file.');
         await commit(db,p);
+        remove.hidden=false;
         if(new URLSearchParams(location.search).get('mms')!==p.id){
           const here=new URL(location.href);here.searchParams.set('mms',p.id);history.replaceState(null,'',here);
         }
@@ -230,7 +298,7 @@
         if(!ready) return;
         snapshot();
         const a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));
+        a.href=URL.createObjectURL(new Blob([JSON.stringify({...p,expiryDays:undefined})],{type:'application/json'}));
         a.download='MMS-1.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       } catch(e){report(e);}
     };
@@ -257,18 +325,27 @@
     guide.inert=bar.inert=true;
     try {
       db=await database();
-      const list=await new Promise((resolve,reject)=>{
-        const req=db.transaction('projects').objectStore('projects').getAll();
-        req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
-      });
+      const list=await listProjects(db);
       const id=new URLSearchParams(location.search).get('mms');
       for(const item of list.sort((a,b)=>b.updated-a.updated)) {
         if(item.id===id) {p=item;continue;}
-        button('.recent',item.name+' · '+new Date(item.updated).toLocaleString(),()=>go(key,item));
+        const row=document.createElement('div');
+        const open=button('.recent',item.name,()=>go(key,item));
+        const date=document.createElement('small');
+        date.textContent=new Date(item.updated).toLocaleString();
+        open.append(date);
+        const del=button('.recent','Delete',()=>deleteProject(item,row));
+        del.dataset.delete='';
+        del.setAttribute('aria-label','Delete '+item.name+' · '+date.textContent);
+        row.append(open,del);
+        find('.recent').append(row);
       }
       if(id&&!p.revision) status('Project missing in this browser. Open an exported copy.');
       if(p.revision) {
         name.value=p.name;
+        expiry.value=String(p.expiryDays||0);
+        remove.hidden=false;
+        remove.setAttribute('aria-label','Delete current project');
         describe();
         status('Opening project…');
         const message=await adapter.load(p,(label,fn)=>{
