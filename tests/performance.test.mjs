@@ -11,3 +11,15 @@ test('matching MIDI key, swing, velocity, overlap-safe channels, full tail and u
 test('solo, missing audio, mixed MIDI and overlap limits fail explicitly',()=>{const x=p();x.tracks[1].solo=true;assert.deepEqual(exportPerformance(x,t=>assets[t.id]).mapping.map(m=>m.key),[61]);x.tracks[1].solo=false;assert.throws(()=>exportPerformance(x,()=>null),/Attach audio/);x.tracks.push({id:'m',name:'MIDI',type:'midi',channel:1,program:0,gain:1,pan:0,mute:false,solo:false,events:[{tick:0,note:60,velocity:100,gateTicks:60}]});assert.throws(()=>exportPerformance(x,t=>assets[t.id]),/sample tracks only/);const y=p();y.tracks[0].events=Array.from({length:16},()=>({tick:0,velocity:100}));assert.throws(()=>exportPerformance(y,t=>assets[t.id]),/overlapping hits/);});
 test('ZIP uses standard local and central headers and retains paired bytes',async()=>{const r=exportPerformance(p(),t=>assets[t.id]);const z=Buffer.from(await packagePerformance(r).arrayBuffer());let i=0;for(const [name,bytes] of [['SU-1-performance.mid',r.midi],['SU-1-performance.sf2',r.soundfont],['READ-ME.txt',Buffer.from(r.info)]]){assert.equal(z.readUInt32LE(i),0x04034b50);const len=z.readUInt16LE(i+26),size=z.readUInt32LE(i+18);assert.equal(z.toString('utf8',i+30,i+30+len),name);assert.deepEqual(z.subarray(i+30+len,i+30+len+size),Buffer.from(bytes));i+=30+len+size;}assert.equal(z.readUInt32LE(i),0x02014b50);assert.equal(z.readUInt32LE(z.length-22),0x06054b50);if(process.env.SU1_PERFORMANCE_ZIP)writeFileSync(process.env.SU1_PERFORMANCE_ZIP,z);});
 test('unchanged EK-1 v1.0.2 codec accepts paired MIDI', {skip:!process.env.SU1_EK1_MIDI},()=>{const sandbox={Uint8Array,DataView,TextDecoder};vm.createContext(sandbox);vm.runInContext(readFileSync(process.env.SU1_EK1_MIDI,'utf8'),sandbox);const r=exportPerformance(p(),t=>assets[t.id]);const parsed=sandbox.EK1MIDI.parse(r.midi);assert.equal(parsed.notes.length,4);assert(parsed.notes.every(n=>n.program===0&&n.bankMSB===0&&n.bankLSB===0&&n.channel!==9&&n.duration>=1));assert(parsed.duration>=2.95);assert.notEqual(parsed.notes[0].channel,parsed.notes[1].channel);});
+
+test('studio kits include unprogrammed bird pads without extra MIDI hits',()=>{
+  const input=p();
+  const unused=tr('spare',[]);
+  unused.sample={source:'soundborb',id:'bird',profile:'original'};
+  input.tracks.push(unused);
+  const resolve=ref=>ref.id==='bird'?assets.a:assets[ref.id];
+  const regular=exportPerformance(input,resolve);
+  const studio=exportPerformance(input,resolve,.5,{livePads:true});
+  assert.deepEqual(studio.midi,regular.midi);
+  assert(studio.soundfont.length>regular.soundfont.length);
+});

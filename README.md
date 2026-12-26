@@ -2,6 +2,21 @@
 
 A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
+## McRetro Music Studio · MMS-1
+
+**Pick your birds. Build your beat. Play your tune.**
+
+On a studio-enabled site, choose **Try a Bird Jam** for a separate example project.
+Start in any instrument and use the three buttons above it to switch.
+
+* **SB-1 Sounds** — Listen to a recording, choose a pad and tap **Set Pad**. Use **My Pads** to swap individual sounds.
+* **SU-1 Beats** — Tap steps, set the tempo and choose **Jam Along**. Swapping birds in SB-1 keeps your programmed steps.
+* **EK-1 Keyboard** — Tap **Play / Stop Backing** to start the beat. Play a lead voice or select **Bird Keyboard** to play occupied pads on C4–B4. Audio starts with a tap.
+
+**Projects** shows saved sessions in this browser. Export a project to move it to another browser or keep a backup. Opening a file creates a copy. Links alone cannot transfer your work. Clearing site storage deletes local sessions.
+
+The studio needs all three project paths on the same origin. Standalone downloads retain their own controls and file formats. The automatic backing uses SoundBorb samples and the SU-1 performance format, including final sample tails. Keep external audio, MIDI and SoundFonts separately. Local samples require reattachment. See [the project format and test guide](MMS-1.md).
+
 ## Play and Make a Pattern
 
 The hosted and published development preview is [v0.9.1](https://github.com/NixMcRetro/SU-1/releases/tag/v0.9.1). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.

@@ -1,0 +1,19 @@
+# McRetro Music Studio v1
+
+Each app ships a local copy of studio.js and studio.css. Serve them under /projects/sb-1/, /projects/su-1/ and /projects/ek-1/ on one HTTPS origin or localhost. Standalone installs outside those routes skip the studio. Web Audio must be enabled for playback. Recording lookup uses the existing approved McRetro catalogue and requires network access.
+
+## Storage and handoffs
+
+The mms query parameter identifies a project in the browser's McRetro Music Studio IndexedDB database (version 1, projects store). The ID is local to this origin and browser profile. No project data is sent to a server. A navigation waits for the transaction to commit. Each commit compares the saved revision inside a read/write transaction. On conflict export a copy before reloading.
+
+The portable format is JSON. Supported fields are format "mms-1", version 1, name, master (0–100), optional pattern (SU-1 stepup-pattern v1) and optional keyboard (voice menu value, FM settings, backing level 0–1, loop and take). ID, updated timestamp and revision are local bookkeeping. Imports assign a new ID. Project files are limited to 2 MiB and takes to 4096 notes. Recordings and external banks are excluded. Custom external bank voices may fall back to classic tones. Load the bird keyboard to replay a bird take.
+
+The pattern is the source of pad order, recording IDs and original/balanced profiles. SB-1 preserves row events and mixer settings on swaps. Randomising a partial bank retains programmed pads with no replacement. Populated MIDI rows and local samples are protected. SU-1's manual Open Bank still replaces tracks after confirmation.
+
+EK-1 bundles the validation, sample loading and rendering modules from SU-1 in stepup/. The original performance export defaults remain unchanged. Live pad mode includes additional bird keys without adding MIDI events. The backing is a sample performance. Audible MIDI rows and local files need the manual export workflow. The loop includes natural tails and can run longer than the grid.
+
+## Cross-repo test
+
+Check out matching versions of SU-1, EK-1 and mcretro.net as siblings. With Python Playwright and Chromium installed, run `python SU-1/tests/studio.py`. Set CHROMIUM to use a system executable. The test serves the SB-1 template without the surrounding Jekyll theme, intercepts catalogue requests using the repository's four original MP3s and exercises both narrow and wide viewports. It checks for drift between the studio files.
+
+When releasing, include studio.js and studio.css in both runtime manifests. EK-1 also requires all stepup/*.js scripts referenced by its index. Keep source archives and corresponding licence notices. Update the approved site pins and bundles from the tested releases together before deploying the SB-1 integration.
