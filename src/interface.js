@@ -8,7 +8,8 @@
   const pad=n=>String(n).padStart(2,'0');
   const track=(i,id=`t${i+1}`)=>({id,name:`Track ${pad(i+1)}`,type:'midi',channel:i+1,program:0,gain:.8,pan:0,mute:false,solo:false,events:[]});
   const blank=()=>valid({format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:0,tracks:Array.from({length:12},(_,i)=>track(i))});
-  const example=()=>{const p=blank();const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13],[],[],[],[]];const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];p.tracks.forEach((t,i)=>{t.name=names[i]||t.name;t.events=beats[i].map(s=>({tick:s*120,velocity:100,note:36+i*5,gateTicks:60}));});return valid(p);};
+  const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13]];
+  const example=()=>{const p=blank();const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];p.tracks.forEach((t,i)=>{t.name=names[i]||t.name;t.events=(beats[i]||[]).map(s=>({tick:s*120,velocity:100,note:36+i*5,gateTicks:60}));});return valid(p);};
   let pattern=blank(),selected=0,page=0,revision=0,playingStep=-1,loading=false,pickerTarget=null;
   const assets=StepUpAssets.createAssets();
   let borbAssets=StepUpAssets.createAssets();
@@ -91,7 +92,26 @@
   $('mute').addEventListener('click',()=>editTrack(t=>t.mute=!t.mute,'Mute updated.'));
   $('solo').addEventListener('click',()=>{const t=current();if(!t)return;const turnOn=!t.solo||pattern.tracks.some((other,i)=>i!==selected&&other.solo);mutate(p=>p.tracks.forEach((tr,i)=>tr.solo=turnOn&&i===selected),turnOn?'Solo: '+t.name+(t.mute?' (muted; unmute to hear).':'. Other tracks silent.'):'Solo cleared.');});
   $('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
-  $('example').addEventListener('click',()=>{if(ask('Replace the current pattern with the example?'))replace(example(),'Example loaded. Press Play to preview MIDI notes.');});
+  $('example').addEventListener('click',()=>{
+    if(preview.state!=='stopped'||loading)return;
+    const hasPads=pattern.tracks.some(t=>t.sample?.source==='soundborb');
+    if(!pattern.tracks.some(t=>t.type==='sample')){
+      if(ask('Replace the current pattern with the example?'))replace(example(),'Example loaded. Press Play to preview MIDI notes.');
+      return;
+    }
+    // Assign rhythms in kit order, even when the first few pads are empty.
+    // Keep existing hits (including off-grid hits) and leave MIDI rows alone.
+    mutate(p=>{
+      const kit=p.tracks.filter(t=>hasPads?t.sample?.source==='soundborb':t.type==='sample');
+      kit.forEach((t,i)=>{
+        const rhythm=beats[i%beats.length];
+        const used=new Set(t.events.map(e=>Math.floor(e.tick/p.stepTicks)));
+        for(let step=0;step*p.stepTicks<p.lengthTicks;step++){
+          if(!used.has(step)&&rhythm.includes(step%16))t.events.push({tick:step*p.stepTicks,velocity:100});
+        }
+      });
+    },'Example applied to your samples. Press Play to listen.');
+  });
   $('clear').addEventListener('click',()=>{if(preview.state!=='stopped'||loading)return;if(ask('Clear every step in this pattern? Track settings will be retained.'))mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.');});
   $('open').addEventListener('click',()=> $('file').click());
   $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision||preview.state!=='stopped'||loading)throw Error('Pattern or transport changed while the file was opening; stop and try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});

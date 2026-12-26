@@ -11,7 +11,7 @@
 </head>
 <body>
 <main class="instrument" aria-labelledby="product">
- <header class="nameplate"><div class="brand"><span class="brand-mark" aria-hidden="true">▂▃▅▇</span><div><h1 id="product">StepUp <span>SU-1</span></h1><p>PROGRAMMABLE STEP SEQUENCER</p></div></div><div class="version"><strong>0.12.0</strong><span>PREVIEW</span></div></header>
+ <header class="nameplate"><div class="brand"><span class="brand-mark" aria-hidden="true">▂▃▅▇</span><div><h1 id="product">StepUp <span>SU-1</span></h1><p>PROGRAMMABLE STEP SEQUENCER</p></div></div><div class="version"><strong>0.13.0</strong><span>PREVIEW</span></div></header>
  <div class="faceplate">
   <section class="control-deck" aria-label="Pattern controls">
    <div class="display" aria-label="Pattern display"><div class="display-top"><span>SEQUENCE</span><span id="lcdMode">STOP</span></div><div class="display-main"><div><span id="lcdBpm">120</span><small>BPM</small></div><div class="lcd-side"><span id="lcdSteps">16 STEPS</span><span id="lcdTrack">TRACK 01</span></div></div><div class="display-footer"><span id="lcdEvents">000 EVENTS</span><span>4/4, 1/16</span></div></div>
@@ -19,7 +19,7 @@
    <div class="control-group memory"><h2>PATTERN MEMORY</h2><div class="buttons"><button id="example" type="button">EXAMPLE</button><button id="clear" type="button">CLEAR STEPS</button><button id="open" type="button">OPEN PATTERN</button><button id="save" type="button">SAVE PATTERN</button><button id="exportMidi" type="button">EXPORT MIDI</button><button id="exportSoundFont" type="button">EXPORT SOUNDFONT</button><button id="exportPerformance" type="button">EXPORT PERFORMANCE</button></div><input id="file" type="file" accept=".json,application/json" hidden></div>
    <div class="control-group bank-controls">
     <details id="bankTools" open>
-     <summary>Bank files</summary>
+     <summary>Bank Files</summary>
      <label for="bankProfile">IMPORT PROFILE<select id="bankProfile"><option value="original">Original</option><option value="balanced">Balanced</option></select></label><div class="buttons"><button id="openBank" type="button">OPEN BANK</button><button id="reloadBank" type="button">RELOAD BORB AUDIO</button></div><input id="bankFile" type="file" accept=".json,application/json" hidden>
      <p>Open Bank replaces all tracks. Reload restores audio for the current pattern.</p>
     </details>
@@ -29,28 +29,16 @@
   <section class="track-deck" aria-labelledby="trackHeading"><div class="section-bar"><h2 id="trackHeading">TRACK 01 <span>SETTINGS</span></h2><span id="trackTypeLabel" class="track-kind">MIDI</span></div><p class="track-notice" id="trackNotice" aria-live="polite"></p><div class="track-controls"><label class="track-name" for="trackName">NAME<input id="trackName" maxlength="80"></label><label for="type">SOURCE<select id="type"><option value="midi">MIDI</option><option value="local">Local sample</option><option value="soundborb">SoundBorb sample</option></select></label><div id="midiFields" class="fields"><label for="channel">CHANNEL<input id="channel" type="number" min="1" max="16" step="1"></label><label for="program">PROGRAM<input id="program" type="number" min="0" max="127" step="1"></label><label for="note">NEW NOTE<input id="note" type="number" min="0" max="127" step="1" value="60"></label></div><div id="sampleFields" class="fields" hidden><label for="sampleId">SAMPLE ID<input id="sampleId" maxlength="128"></label><label for="profile" id="profileField">PROFILE<select id="profile"><option value="original">Original</option><option value="balanced">Balanced</option></select></label></div><label class="slider" for="gain">LEVEL <output id="gainValue">80%</output><input id="gain" type="range" min="0" max="100" value="80" step="0.1"></label><label class="slider" for="pan">PAN <output id="panValue">C</output><input id="pan" type="range" min="-100" max="100" step="0.1" value="0"></label><div id="localAudio" class="local-audio"><div class="track-switches"><button id="loadSample" type="button">OPEN AUDIO</button><button id="unloadSample" type="button">UNLOAD</button></div><input id="sampleFile" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a" hidden><span id="sampleStatus" role="status">No audio attached.</span></div><div class="track-switches"><button id="mute" type="button" aria-pressed="false">MUTE</button><button id="solo" type="button" aria-pressed="false">SOLO</button></div></div></section>
   <div class="section-bar"><h2>STEP MATRIX <span>12 TRACKS</span></h2><div class="pages" aria-label="Step pages"><button id="prev" type="button" aria-label="Previous 16 steps">◄</button><output id="pageNumber" aria-live="polite">01-16</output><button id="next" type="button" aria-label="Next 16 steps">►</button></div></div>
   <div class="grid-scroll" tabindex="0" aria-label="Step matrix, scroll horizontally to view more steps"><table id="matrix" aria-label="Sequencer step editor"></table></div>
-  <p class="grid-hint">Select a track to edit its settings. Toggle a step to add or remove events. On small screens, swipe the matrix sideways.</p>
+  <p class="grid-hint">Tap a square to change a beat. Swipe sideways for more steps.</p>
   <div class="bottom-lip"><span class="power-led" aria-hidden="true"></span><span>PROGRAMMABLE SEQUENCER</span><span class="serial">SU-1 / 12 × 16</span></div>
  </div>
- <p id="status" role="status" aria-live="polite">Ready. Edit a pattern or load the example, then press Play.</p>
- <details class="help"><summary>Operating Instructions</summary>
-  <h2>Getting Started</h2>
-  <p>Press EXAMPLE, then PLAY to hear a pattern. Select a track and tap steps to add or remove notes or sample hits. There are 12 tracks and up to 64 steps, arranged in pages of 16. Use the page arrows to move through longer patterns.</p>
-  <p>Use Tab to reach the controls, Space or Enter to toggle a step, and the arrow keys to move between steps. A MIDI step uses NEW NOTE and a short note length that fits inside the step. Turning off a populated step removes all its events, including multiple or off-grid notes. You will be asked before removing a complex step.</p>
-  <h2>Playing and Editing</h2>
-  <p>Change steps, tempo, swing, level, pan, mute, or solo while playing or paused. Changes affect the next unscheduled hits, not notes or samples already sounding. Pattern length changes take effect at the next loop. SOLO isolates a track; press it again to restore the mix, while muted tracks stay muted.</p>
-  <p>PAUSE keeps your place without restarting held notes when you resume. The built-in MIDI preview uses simple triangle-wave tones rather than General MIDI instruments. Stop before opening or replacing patterns, clearing steps, changing sample references, loading audio, or exporting a SoundFont or performance.</p>
-  <h2>Using Your Own Audio</h2>
-  <p>Select a track and choose OPEN AUDIO to attach a recording from your device. This changes the source to Local sample if necessary. Converting a populated MIDI track requires confirmation: timing and velocity stay, but pitch and note length are lost. The status shows the attached recording and its duration.</p>
-  <p>Save your pattern with SAVE PATTERN, and reopen it with OPEN PATTERN. The JSON file stores the pattern and sample references, not the recordings themselves. Reattach matching audio when reopening a pattern in a new session. Any audible sample track without its matching recording must be attached or muted before playback.</p>
-  <h2>SoundBorb Banks</h2>
-  <p>On mcretro.net, send pads from SB-1. Each pad becomes a row here. Tap squares, press PLAY and choose Send beat to EK-1. In EK-1, press Play beat and play along.</p>
-  <p>For manual transfer, make a bank in <a href="https://mcretro.net/projects/sb-1/">SoundBorb SB-1</a> using Export Bank. In SU-1, expand Bank files, choose Original or Balanced, then OPEN BANK. Importing replaces the tracks in the bank's slot order after confirmation when needed, keeping your tempo, swing, and pattern length.</p>
-  <p>Use RELOAD BORB AUDIO to restore SoundBorb recordings referenced by a saved pattern. Bank loading needs internet access; browsers opening the instrument directly from a local file may block these requests. If Balanced audio is unavailable, SU-1 reports the problem rather than substituting Original recordings.</p>
-  <h2>Saving and Exporting</h2>
-  <p>CLEAR STEPS removes events only. EXPORT MIDI saves one cycle of the audible MIDI tracks, including tempo, swing, notes, programs, channel level, and pan. Audio samples are not embedded, so keep the JSON pattern and recordings separately. Conflicting MIDI channels or overlapping notes of the same pitch need correction; channel 10 may play as drums.</p>
-  <p>EXPORT SOUNDFONT creates a playable 16-bit SF2 kit from your attached sample tracks. Slots 1 to 12 map to C4 through B4 (MIDI 60 to 71); empty and MIDI slots are silent. Hold each key to hear the full recording. Mixer settings and the pattern itself are not included.</p>
-  <p>EXPORT PERFORMANCE saves a ZIP with matching MIDI and SoundFont files for one sample-only pattern cycle, including natural tails. Unzip it and open both files in <a href="https://mcretro.net/projects/ek-1/">Electronic Keyboard EK-1</a>. Choose Original instruments and use the original tempo. Mute audible MIDI tracks or export them separately. Synthesiser effects, velocity response, and looping can differ from SU-1.</p>
+ <p id="status" role="status" aria-live="polite">Ready.</p>
+ <details class="help quick-start"><summary>Quick Start</summary>
+  <ol>
+   <li>Press <b>Example</b> to start a beat.</li>
+   <li>Press <b>Play</b>. Tap squares to change the beat.</li>
+   <li>Press <b>Save Pattern</b><span class="send-tip"> or <b>Send beat to EK-1</b></span>.</li>
+  </ol>
  </details>
  <nav class="related-instruments" aria-label="Related instruments"><a href="https://mcretro.net/goodies/">Back to Goodies</a> <a href="https://mcretro.net/projects/ek-1/">Electronic Keyboard EK-1</a> <a href="https://mcretro.net/projects/sb-1/">SoundBorb SB-1</a></nav>
 </main>
