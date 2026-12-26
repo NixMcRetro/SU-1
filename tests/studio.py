@@ -53,16 +53,34 @@ def run(browser, base, width):
 
     page.goto(base+'/projects/sb-1/')
     expect(page.locator('#sb-pads .sb-pad')).to_have_count(12)
+    expect(page.locator('#sb-volume')).to_have_value('100')
     page.click('#mms .memory')
     click('Try a Bird Jam')
     expect(status).to_contain_text('Press Play')
+    expect(page.locator('#master')).to_have_value('100')
+    expect(page.locator('#openBank')).to_be_hidden()
+    expect(page.locator('.mms-guide')).to_contain_text('4 pads · 11 hits')
+    if width > 820:
+        fields = page.locator('.track-controls :is(input,select):visible').evaluate_all(
+            'els => els.map(e => e.getBoundingClientRect().bottom)')
+        assert max(fields)-min(fields)<1, fields
+        guide = page.locator('.mms-guide button').bounding_box()
+        memory = page.locator('#open').bounding_box()
+        assert abs(guide['y'] - memory['y']) < 1, (guide, memory)
+        assert abs(guide['height'] - memory['height']) < 1, (guide, memory)
     page.fill('#tempo', '116')
     page.locator('#tempo').blur()
     if width < 500:
         assert page.locator('#matrix').bounding_box()['y'] < 550
-    click('Jam Along')
+    page.locator('.mms-guide button').click()
+    page.wait_for_url('**/projects/ek-1/**')
+    expect(page.locator('#mms:not([inert])')).to_be_visible()
     assert page.locator('#keys').bounding_box()['y'] < 700
+    expect(page.locator('#volume')).to_have_value('100')
+    expect(page.locator('#backingVolume')).to_have_value('100')
+    page.locator('#volume').evaluate("e=>{e.value=61;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     click('Play / Stop')
+    expect(page.locator('#mms .extras button').first).to_contain_text('Stop beat')
     expect(status).to_contain_text('Playing backing')
     page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===11 && EK1.outputPeak()>0.00001")
     click('Bird Keyboard')
@@ -71,12 +89,17 @@ def run(browser, base, width):
     page.locator('#sb-pads .sb-pad').nth(0).click()
     page.locator('#sb-clips [data-id="beep-boop-001"]').click()
     page.click('#sb-assign')
-    click('Make a Beat')
+    # The guide and nameplate must commit to the same local project.
+    page.locator('.mms-guide button').click()
+    page.wait_for_url('**/projects/su-1/**')
+    expect(page.locator('#mms:not([inert])')).to_be_visible()
+    expect(page.locator('#trackName')).to_have_value('#001 Beep Boop')
     expect(page.locator('#tempo')).to_have_value('116')
     assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 4
     click('Edit Sounds')
     expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id','beep-boop-001')
     click('Play on Keyboard')
+    expect(page.locator('#volume')).to_have_value('61')
     click('Bird Keyboard')
     page.wait_for_function("EK1.state.soundfont && EK1.state.engine==='soundfont'")
     assert page.evaluate("EK1.state.engine==='soundfont'")

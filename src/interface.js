@@ -174,7 +174,7 @@
       pattern=result.pattern;borbAssets=result.store;
       if(file){selected=page=0;noteChoices.clear();revision++;}
       say('SoundBorb ready: '+result.count+' occupied slots / tracks. Original recordings unchanged.');
-    }catch(error){say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
+    }catch(error){$('bankTools').open=true;say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
     finally{loading=false;render();document.dispatchEvent(new Event('mms-edit'));}
   }
   $('bankFile').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)loadBorb(file);});
