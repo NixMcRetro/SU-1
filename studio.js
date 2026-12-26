@@ -40,6 +40,9 @@
   function demo() {
     const p=fresh('First Flock');
     p.pattern=build(null,['beep-boop-004','beep-boop-001','beep-boop-003','beep-boop-002'],'original');
+    ['#004 Clicks','#001 Chirps','#003 Imitations','#002 Imitations'].forEach((name,i)=>{
+      p.pattern.tracks[i].name=name;
+    });
     p.pattern.tempo=108;
     [[0,4,8,12],[2,7,10],[5,13],[11,15]].forEach((steps,i)=>{
       p.pattern.tracks[i].events=steps.map(t=>({tick:t*120,velocity:t%4?82:106}));
@@ -76,15 +79,39 @@
     const bar=document.createElement('section');
     bar.id='mms';
     bar.setAttribute('aria-label','McRetro Music Studio');
-    bar.innerHTML=`<div class="brand"><strong>MMS-1 · McRetro Music Studio</strong><span>Pick your birds. Build your beat. Play your tune.</span></div>
-      <div class="routes" role="navigation" aria-label="Studio instruments"></div><div class="session"><span></span><button type="button">Try a Bird Jam</button></div>
-      <div class="extras"></div><div role="status"></div>
-      <details><summary>Projects</summary><label>Name <input maxlength="60"></label>
-      <button data-save>Export project</button><button data-open>Open project</button><input hidden type="file" accept=".json">
-      <p>Saved in this browser. Project files reference recordings. Keep local samples separately.</p><div class="recent"></div></details>`;
-    if(key==='sb') document.getElementById('soundborb').before(bar);
-    else document.body.prepend(bar);
-    const find=q=>bar.querySelector(q), status=s=>find('[role=status]').textContent=s;
+    bar.dataset.instrument=key;
+    bar.innerHTML=`<div class="routes" role="navigation" aria-label="Studio instruments"></div>
+      <button class="memory" aria-haspopup="dialog" type="button">Projects ▾</button>
+      <div class="extras"></div><div class="notice" role="status"></div>
+      <dialog aria-label="Studio projects">
+        <div class="title"><strong>McRetro Music Studio</strong><button type="button" class="close">Close</button></div>
+        <p>Pick your birds. Build your beat. Play your tune.</p>
+        <div class="session"><span></span><button type="button">Try a Bird Jam</button></div>
+        <label>Project name<input maxlength="60"></label>
+        <div class="files"><button data-save>Export project</button><button data-open>Open project</button></div>
+        <input hidden type="file" accept=".json">
+        <p>Saved in this browser. Projects reference recordings. Keep local samples separately.</p>
+        <div class="message" aria-live="polite"></div><div class="recent"></div>
+      </dialog>`;
+    const plate=document.querySelector('.instrument .nameplate');
+    plate.insertBefore(bar,plate.lastElementChild);
+    const find=q=>bar.querySelector(q);
+    const dialog=find('dialog');
+    find('.memory').onclick=()=>{
+      find('.notice').hidden=true;
+      dialog.showModal();
+    };
+    find('.close').onclick=()=>dialog.close();
+    let timeout;
+    function status(message){
+      clearTimeout(timeout);
+      find('.message').textContent=message;
+      const notice=find('.notice');
+      notice.textContent=message;
+      notice.hidden=!message||dialog.open;
+      if(!notice.hidden) timeout=setTimeout(()=>notice.hidden=true,5000);
+    }
+    find('.notice').hidden=true;
     const button=(parent,label,fn)=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=label;
       b.onclick=fn; find(parent).append(b); return b;
@@ -93,6 +120,7 @@
     const name=find('input');
     function describe() {
       const pat=p.pattern;
+      find('.memory').title='MMS-1 · '+p.name;
       find('.session span').textContent=p.name+' · '+slots(pat).filter(Boolean).length+' sounds'+
         (pat?' · '+pat.tempo+' BPM · '+pat.lengthTicks/pat.stepTicks+' steps':'');
     }
@@ -113,7 +141,8 @@
           const here=new URL(location.href);here.searchParams.set('mms',p.id);history.replaceState(null,'',here);
         }
         previous=data;
-        status('Saved locally'+(p.pattern?.tracks.some(t=>t.sample?.source==='local')?' · Reattach local samples after switching.':''));
+        if(p.pattern?.tracks.some(t=>t.sample?.source==='local')) status('Saved locally · Reattach local samples after switching.');
+        else find('.message').textContent='Saved locally';
 
       });
       return chain;
@@ -130,9 +159,15 @@
       } catch(e) {report(e);}
     }
     for(const [target,title] of Object.entries(routes)) {
-      const b=button('.routes',target.toUpperCase()+'-1 · '+title,()=>go(target));
+      const model=target.toUpperCase()+'-1';
+      const b=button('.routes',title,()=>go(target));
+      const label=document.createElement('small');
+      label.textContent=model;
+      b.prepend(label);
+      b.title=actions[key][target] || 'Current instrument';
+      b.setAttribute('aria-label',model+' '+title+(key===target?'':', '+b.title));
       if(key===target) { b.setAttribute('aria-current','page'); b.disabled=true; }
-      else b.append(document.createElement('br'),actions[key][target]+' →');
+
     }
     find('.session button').onclick=()=>go(key==='sb'?'su':key,demo());
     find('[data-save]').onclick=()=>{
@@ -181,7 +216,12 @@
         name.value=p.name;
         describe();
         status('Opening project…');
-        const message=await adapter.load(p,(label,fn)=>button('.extras',label,fn),status);
+        const message=await adapter.load(p,(label,fn)=>{
+          const b=button('.extras',label.startsWith('Bird')?'Bird keys':'Backing',fn);
+          b.title=label;
+          b.setAttribute('aria-label',label);
+          return b;
+        },status);
         status(message||'Restored locally');
       }
       previous=snapshot();

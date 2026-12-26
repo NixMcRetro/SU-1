@@ -42,26 +42,33 @@ def run(browser, base, width):
 
     def click(label):
         before = urlparse(page.url).path
-        page.locator('#mms button').filter(has_text=label).first.click()
+        if label in ('Try a Bird Jam','Export project'):
+            page.locator('#mms button').filter(has_text=label).first.click()
+        else:
+            page.locator('#mms [title*="'+label+'"]').first.click()
         if label not in ("Play / Stop","Bird Keyboard","Export project"):
             page.wait_for_url(lambda url: urlparse(url).path != before)
         expect(page.locator('#mms:not([inert])')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
 
-    page.goto(base+'/projects/sb-1/?listen')
-    expect(page.locator('#sb-pads')).not_to_be_visible()
+    page.goto(base+'/projects/sb-1/')
+    expect(page.locator('#sb-pads .sb-pad')).to_have_count(12)
+    page.click('#mms .memory')
     click('Try a Bird Jam')
     expect(status).to_contain_text('Press Play')
     page.fill('#tempo', '116')
     page.locator('#tempo').blur()
+    if width < 500:
+        assert page.locator('#matrix').bounding_box()['y'] < 550
     click('Jam Along')
+    assert page.locator('#keys').bounding_box()['y'] < 700
     click('Play / Stop')
     expect(status).to_contain_text('Playing backing')
     page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===11 && EK1.outputPeak()>0.00001")
     click('Bird Keyboard')
     assert page.evaluate("EK1.state.engine==='soundfont' && EK1.state.transport==='midi'")
     click('Choose Sounds')
-    page.locator('.sb-edit-pad').nth(0).click()
+    page.locator('#sb-pads .sb-pad').nth(0).click()
     page.locator('#sb-clips [data-id="beep-boop-001"]').click()
     page.click('#sb-assign')
     click('Make a Beat')
@@ -71,10 +78,10 @@ def run(browser, base, width):
     expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id','beep-boop-001')
     click('Play on Keyboard')
     click('Bird Keyboard')
-    expect(status).to_contain_text('Bird keyboard ready')
+    page.wait_for_function("EK1.state.soundfont && EK1.state.engine==='soundfont'")
     assert page.evaluate("EK1.state.engine==='soundfont'")
     click('Edit Beat')
-    page.click('#mms summary')
+    page.click('#mms .memory')
     with page.expect_download() as download:
         click('Export project')
     path = download.value.path()
@@ -90,7 +97,7 @@ def run(browser, base, width):
     expect(stale.locator('#mms [role=status]')).to_contain_text('Press Play')
     page.fill('#tempo','117')
     page.locator('#tempo').blur()
-    expect(status).to_have_text('Saved locally')
+    expect(page.locator('#mms .message')).to_have_text('Saved locally')
     stale.fill('#tempo','118')
     stale.locator('#tempo').blur()
     expect(stale.locator('#mms [role=status]')).to_contain_text('another tab')
@@ -111,7 +118,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     dest = root / 'projects/sb-1'
     dest.mkdir(parents=True)
     for path in sb.iterdir():
-        if path.suffix in ('.css','.js'):
+        if path.suffix in ('.css','.js','.html'):
             (dest/path.name).symlink_to(path)
     for name in ('studio.css','studio.js'):
         assert (su/name).read_bytes()==(ek/name).read_bytes()==(sb/name).read_bytes()
@@ -120,9 +127,6 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     (root/'chirp').symlink_to(site/'chirp')
     (root/'projects/su-1').symlink_to(su)
     (root/'projects/ek-1').symlink_to(ek)
-    (dest/'index.html').write_text('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
-        '<link rel=stylesheet href="/chirp/soundborb/soundborb.css"><body>'+
-        (sb/'index.md').read_text().split('---',2)[2])
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder)) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
