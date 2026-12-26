@@ -8,9 +8,9 @@ A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
 On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a separate example. Switch instruments with the keys in the nameplate.
 
-* **SB-1 Sounds** — Tap a pad to audition it, choose a recording in the library and press **Set** to replace it. For listening and queues, visit [Channel Chirp](https://mcretro.net/chirp/listen/).
-* **SU-1 Beats** — Tap steps, adjust the tempo and choose **EK-1 Keyboard**. On phones, scroll below the matrix for track and timing controls.
-* **EK-1 Keyboard** — Tap **Backing** to start or stop the beat. Play a lead voice or select **Bird keys** to play occupied pads on C4–B4.
+1. **SB-1 Sounds** — Tap a pad to hear it. Pick a library recording and press **Set** to swap it. Choose **Send 12 pads to SU-1** (the count follows your kit). For listening and queues, visit [SoundBorb](https://mcretro.net/chirp/soundborb/).
+2. **SU-1 Beats** — Each pad is now a track. Tap squares on a row and press **Play**. Choose **Send beat to EK-1** when the pattern is ready. On phones, scroll below the matrix for track and timing controls.
+3. **EK-1 Keyboard** — Press **Play beat** and play a lead voice. **Bird keys** puts occupied pads on C4–B4. Use **Stop beat** to stop the backing.
 
 **Projects** shows saved sessions in this browser. Export a project to move it to another browser or keep a backup. Opening a file creates a copy. Links alone cannot transfer your work. Clearing site storage deletes local sessions.
 
@@ -18,7 +18,7 @@ The studio needs all three project paths on the same origin. Standalone download
 
 ## Play and Make a Pattern
 
-The hosted and published development preview is [v0.11.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.11.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+The hosted and published development preview is [v0.12.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.12.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
 Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. The preview uses triangle-wave MIDI tones rather than General MIDI instruments.
 
@@ -28,7 +28,7 @@ Select a track and choose **OPEN AUDIO** to attach a recording. This sets its so
 
 Pattern JSON stores sample IDs and SHA-256 references, not the recordings. Reattach matching audio after reopening in a new session. Local audio stays on your device. Files are limited to 16 MiB encoded, 30 seconds decoded, mono or stereo, with a shared 64 MiB decoded-memory budget.
 
-Export a bank from [SoundBorb SB-1](https://mcretro.net/projects/sb-1/), choose Original or Balanced, and select **OPEN BANK**. Import preserves slot order and empty slots, replacing tracks after confirmation when needed. Tempo, length, and swing stay the same. **RELOAD BORB AUDIO** resolves SoundBorb references from a saved pattern; network access is required, and local-file CORS restrictions may block requests. Balanced audio is never silently replaced with Original.
+For manual file transfer, export a bank from [SoundBorb SB-1](https://mcretro.net/projects/sb-1/), expand **Bank files** in SU-1, choose Original or Balanced and select **OPEN BANK**. Import preserves slot order and empty slots, replacing tracks after confirmation when needed. Tempo, length, and swing stay the same. **RELOAD BORB AUDIO** resolves SoundBorb references from a saved pattern; network access is required, and local-file CORS restrictions may block requests. Balanced audio is never silently replaced with Original.
 
 ## Export MIDI
 
@@ -40,7 +40,7 @@ The preview supports up to 32 scheduled or active voices and 512 audible events 
 
 Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`).
 
-In the [v0.11.0 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.11.0), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.11.0/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.11.0/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
+In the [v0.12.0 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.12.0), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.12.0/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.12.0/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
 
 See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 

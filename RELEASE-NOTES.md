@@ -1,5 +1,7 @@
-# StepUp SU-1 v0.11.0
+# StepUp SU-1 v0.12.0
 
-The studio controls now sit beside the StepUp logo. On phones, Play and the step matrix come first. Open Projects to manage a beat or try a Bird Jam.
+Send pads from SoundBorb SB-1, tap squares on a row and press Play. Once you have an audible bird pattern, choose **Send beat to EK-1**. The studio shows the pad and hit counts and explains when a track or volume setting prevents playback.
 
-The offline ZIP includes the full source and manual import and export tools. Studio navigation requires the three hosted instruments on one origin. Projects reference samples, so keep your local recordings separately.
+The controls now line up across the timing and track panels. Manual bank import and audio recovery are under **Bank files**. Master volume starts at 100% for new projects. Check your device volume before playing.
+
+The offline ZIP includes the complete source and manual file tools. Automatic transfers require the hosted instruments in the same browser. Keep local samples separately.

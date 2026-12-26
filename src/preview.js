@@ -29,7 +29,7 @@ function mixPlan(plan){
   return {...plan,events:events.map(e=>({...e,outputGain:e.outputGain*scale})),mixScale:scale};
 }
 function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{},onMeter=()=>{}){
-  let ctx,master,analyser,plan,state='stopped',anchor=0,position=0,frontier=0,timer=null,frame=null,generation=0,volume=.5,dropped=0;
+  let ctx,master,analyser,plan,state='stopped',anchor=0,position=0,frontier=0,timer=null,frame=null,generation=0,volume=1,dropped=0;
   let pending=null,segments=[],clockAnchor=0,elapsedAtPause=0;
   const voices=new Set();
   function update(next){state=next;onState(next);}
