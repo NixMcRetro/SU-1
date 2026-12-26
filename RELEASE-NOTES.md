@@ -1,7 +1,5 @@
-# StepUp SU-1 v0.9.1
+# StepUp SU-1 v0.10.0
 
-A small development preview update focused on readability and use. Operating Instructions are now grouped by task, with accurate live-editing and sample-saving guidance. The SoundBorb reload action and MIDI track badges are clearer, inactive steps are easier to distinguish, and links connect the three instruments and Goodies.
+This preview connects the hosted sequencer to McRetro Music Studio. Choose birds in SoundBorb, arrange a beat and take it to EK-1. Swapping sounds in the studio preserves programmed steps. Try a Bird Jam opens an independent example.
 
-The existing sequencer, audio engines, file formats, and automatic layout remain intact. No installation is required; extract the offline ZIP and open index.html. SoundBorb bank loading requires internet access. The archive contains complete corresponding source under GPL-3.0-only, with an adjacent SHA-256 checksum.
-
-This is a prerelease. Physical-device listening is separate from automated browser verification.
+The offline ZIP includes the full source and manual import and export tools. Studio navigation requires the three hosted instruments on one origin. Projects reference samples, so keep your local recordings separately.

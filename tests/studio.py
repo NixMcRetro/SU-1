@@ -1,0 +1,132 @@
+"""Cross-repo Chromium smoke test. Run with sibling mcretro.net and EK-1 checkouts."""
+import json
+import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+su = Path(__file__).resolve().parents[1]
+ek = su.parent / 'EK-1'
+site = su.parent / 'mcretro.net'
+sb = site / 'projects/sb-1'
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def recording(route):
+    # Keep the production URL allowlist intact and serve only the four demo clips.
+    name = urlparse(route.request.url).path.rsplit('/', 1)[-1]
+    root = site / 'chirp/soundborb'
+    if name in ('clips.json', 'tags.json'):
+        path = root / name
+    else:
+        assert name in [f'beep-boop-00{i}.mp3' for i in range(1, 5)]
+        path = root / 'audio' / name
+    route.fulfill(path=path, headers={'Access-Control-Allow-Origin': '*'})
+
+
+def run(browser, base, width):
+    context = browser.new_context(viewport={'width': width, 'height': 812}, has_touch=width<500)
+    context.route('https://mcretro.net/**', recording)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda exc: errors.append(str(exc)))
+    status = page.locator('#mms [role=status]')
+
+    def click(label):
+        before = urlparse(page.url).path
+        page.locator('#mms button').filter(has_text=label).first.click()
+        if label not in ("Play / Stop","Bird Keyboard","Export project"):
+            page.wait_for_url(lambda url: urlparse(url).path != before)
+        expect(page.locator('#mms:not([inert])')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+
+    page.goto(base+'/projects/sb-1/?listen')
+    expect(page.locator('#sb-pads')).not_to_be_visible()
+    click('Try a Bird Jam')
+    expect(status).to_contain_text('Press Play')
+    page.fill('#tempo', '116')
+    page.locator('#tempo').blur()
+    click('Jam Along')
+    click('Play / Stop')
+    expect(status).to_contain_text('Playing backing')
+    page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===11 && EK1.outputPeak()>0.00001")
+    click('Bird Keyboard')
+    assert page.evaluate("EK1.state.engine==='soundfont' && EK1.state.transport==='midi'")
+    click('Choose Sounds')
+    page.locator('.sb-edit-pad').nth(0).click()
+    page.locator('#sb-clips [data-id="beep-boop-001"]').click()
+    page.click('#sb-assign')
+    click('Make a Beat')
+    expect(page.locator('#tempo')).to_have_value('116')
+    assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 4
+    click('Edit Sounds')
+    expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id','beep-boop-001')
+    click('Play on Keyboard')
+    click('Bird Keyboard')
+    expect(status).to_contain_text('Bird keyboard ready')
+    assert page.evaluate("EK1.state.engine==='soundfont'")
+    click('Edit Beat')
+    page.click('#mms summary')
+    with page.expect_download() as download:
+        click('Export project')
+    path = download.value.path()
+    project = json.loads(path.read_text())
+    assert len(project['pattern']['tracks'][0]['events']) == 4
+    original = page.url
+    page.locator('#mms input[type=file]').set_input_files(path)
+    page.wait_for_url(lambda url: url != original)
+    expect(status).to_contain_text('Press Play')
+    expect(page.locator('#tempo')).to_have_value('116')
+    stale = context.new_page()
+    stale.goto(page.url)
+    expect(stale.locator('#mms [role=status]')).to_contain_text('Press Play')
+    page.fill('#tempo','117')
+    page.locator('#tempo').blur()
+    expect(status).to_have_text('Saved locally')
+    stale.fill('#tempo','118')
+    stale.locator('#tempo').blur()
+    expect(stale.locator('#mms [role=status]')).to_contain_text('another tab')
+    stale.close()
+    page.reload()
+    expect(page.locator('#tempo')).to_have_value('117')
+    for directory in (su, ek):
+        page.goto(base+'/'+directory.name+'/index.html')
+        assert not page.locator('#mms').count()
+        assert page.evaluate('!!(window.StepUpDiagnostics || window.EK1)')
+    assert not errors, errors
+    context.close()
+    print('PASS six handoffs, backing, pad swap, portable project, conflict and standalone',width)
+
+
+with TemporaryDirectory() as folder, sync_playwright() as pw:
+    root = Path(folder)
+    dest = root / 'projects/sb-1'
+    dest.mkdir(parents=True)
+    for path in sb.iterdir():
+        if path.suffix in ('.css','.js'):
+            (dest/path.name).symlink_to(path)
+    for name in ('studio.css','studio.js'):
+        assert (su/name).read_bytes()==(ek/name).read_bytes()==(sb/name).read_bytes()
+    for directory in (su,ek):
+        (root/directory.name).symlink_to(directory)
+    (root/'chirp').symlink_to(site/'chirp')
+    (root/'projects/su-1').symlink_to(su)
+    (root/'projects/ek-1').symlink_to(ek)
+    (dest/'index.html').write_text('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
+        '<link rel=stylesheet href="/chirp/soundborb/soundborb.css"><body>'+
+        (sb/'index.md').read_text().split('---',2)[2])
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder)) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        for width in (375,1280):
+            run(browser,'http://127.0.0.1:'+str(server.server_port),width)
+        browser.close()
+        server.shutdown()

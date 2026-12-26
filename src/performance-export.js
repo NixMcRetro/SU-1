@@ -37,7 +37,7 @@ function mixedBuffer(b,gain,pan){
   }
   return {sampleRate:b.sampleRate,length:b.length,duration:b.length/b.sampleRate,numberOfChannels:2,getChannelData:c=>out[c]};
 }
-function exportPerformance(input,resolve,master=.5){
+function exportPerformance(input,resolve,master=.5,{livePads=false}={}){
   if(!Number.isFinite(master)||master<=0||master>1)throw Error('Set a non-zero master volume before exporting.');
   const p=importPattern(JSON.stringify(input)),solo=p.tracks.some(t=>t.solo);
   const audible=t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length>0;
@@ -45,7 +45,8 @@ function exportPerformance(input,resolve,master=.5){
   const assets=new Map(),mapping=[],notes=[],kit=structuredClone(p);
   let frames=0;
   for(const [slot,t] of p.tracks.entries()){
-    if(!audible(t)||t.type!=='sample')continue;
+    // The studio keyboard can play unused pads without adding notes to the backing.
+    if(t.type!=='sample'||(!audible(t)&&!(livePads&&t.sample.source==='soundborb')))continue;
     const a=resolve(t.sample),b=a?.buffer;
     if(!b)throw Error('Attach audio for '+t.name+' before exporting the performance.');
     if(!Number.isInteger(b.sampleRate)||b.sampleRate<400||b.sampleRate>48000||!Number.isInteger(b.length)||b.length<48||b.length/b.sampleRate>30||![1,2].includes(b.numberOfChannels))throw Error('Performance requires mono/stereo samples of 48 or more frames, up to 30 seconds and 48 kHz.');
@@ -53,7 +54,7 @@ function exportPerformance(input,resolve,master=.5){
     frames+=b.length+46;if(frames*8>64*1024*1024)throw Error('Performance stereo buffer budget exceeds 64 MiB.');
     assets.set(t.id,a);
   }
-  if(!assets.size)throw Error('No audible sample steps to export.');
+  if(!p.tracks.some(audible))throw Error('No audible sample steps to export.');
   const plan=StepUpPreview.mixPlan(previewPlan(p,ref=>{
     const t=p.tracks.find(t=>t.type==='sample'&&audible(t)&&JSON.stringify(t.sample)===JSON.stringify(ref));
     return assets.get(t?.id);
@@ -69,6 +70,7 @@ function exportPerformance(input,resolve,master=.5){
     const baseGain=(a.peak>0?Math.min(4,.45/a.peak):0)*t.gain*plan.mixScale*master;
     buffers.set(id,{buffer:mixedBuffer(b,baseGain,t.pan)});
     kit.tracks[slot]={...t,sample:{source:'local',id}};
+    if(!audible(t))continue;
     const ends=new Map(),used=new Set(),preferred=channels[slot];
     const ordered=[preferred,...channels.filter(c=>c!==preferred)];
     for(const e of t.events.map(e=>({...e,start:playbackTick(e.tick,p.stepTicks,p.swing)})).sort((a,b)=>a.start-b.start)){
