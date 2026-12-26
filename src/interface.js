@@ -158,7 +158,7 @@
       const ref=next.tracks[selected].sample;ref.sha256=digest;
       const checked=valid(next);assets.add(ref.id,digest,f.name,buffer,StepUpAssets.MAX_MEMORY-borbAssets.memory);pattern=checked;revision++;
       say(`Attached ${f.name}. Original audio unchanged; pattern stores its SHA-256 reference.`);
-    }catch(error){say(`Could not attach audio: ${error.message}`);}finally{loading=false;render();}
+    }catch(error){say(`Could not attach audio: ${error.message}`);}finally{loading=false;render();document.dispatchEvent(new Event('mms-edit'));}
   });
   $('unloadSample').addEventListener('click',()=>{const t=current();if(loading||preview.state!=='stopped'||t?.sample?.source!=='local')return;if(!window.confirm(`Unload audio for ${t.sample.id} from memory? All tracks referencing it will need the audio again.`))return;assets.remove(t.sample.id);render();say('Audio unloaded. Pattern references and original file retained.');});
   let bankTarget=null;
@@ -175,7 +175,7 @@
       if(file){selected=page=0;noteChoices.clear();revision++;}
       say('SoundBorb ready: '+result.count+' occupied slots / tracks. Original recordings unchanged.');
     }catch(error){say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
-    finally{loading=false;render();}
+    finally{loading=false;render();document.dispatchEvent(new Event('mms-edit'));}
   }
   $('bankFile').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(file)loadBorb(file);});
   $('reloadBank').addEventListener('click',()=>loadBorb());
@@ -186,4 +186,27 @@
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
   globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get pendingEdit(){return preview.pending;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
   render();
+  window.MMS?.mount('su',{
+    read(project){
+      if(loading) throw Error('Finish loading audio before switching instruments.');
+      project.pattern=pattern;
+      project.master=Number($('master').value);
+    },
+    async load(project){
+      if(!project.pattern)return 'Choose sounds or add notes to start.';
+      pattern=valid(project.pattern);
+      $('master').value=project.master;
+      $('master').dispatchEvent(new Event('input'));
+      revision++;
+      render();
+      const first=pattern.tracks.find(t=>t.sample?.source==='soundborb');
+      if(first){
+        $('bankProfile').value=first.sample.profile;
+        await loadBorb();
+        if(!borbAssets.memory)return 'Audio unavailable. Check your connection and use Reload Borb Audio.';
+      }
+      if(pattern.tracks.some(t=>t.sample?.source==='local'))return 'Reattach local audio before playing.';
+      return total()?'Press Play to hear your beat.':'Tap steps on a sample row, then press Play.';
+    }
+  });
 })();
