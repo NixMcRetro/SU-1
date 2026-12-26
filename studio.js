@@ -134,7 +134,7 @@
         action='Choose sounds in SB-1';target='sb';
       } else if(key==='su'){
         message=issue || (ready ? kit+' · '+hits+(hits===1?' hit':' hits')+'. Press Play to listen.':
-          kit+' loaded. Tap squares in a row, then press Play.');
+          kit+' loaded. Press Example or tap squares, then Play.');
         action='Send beat to EK-1 →';
         if(ready)target='ek';
       } else {
@@ -143,6 +143,7 @@
         if(!ready){action=issue?'Edit beat in SU-1':'Build a beat in SU-1';target='su';}
       }
       hint.textContent=message;
+      guide.dataset.next=target;
       next.hidden=!action;
       next.disabled=!target;
       next.textContent=action;

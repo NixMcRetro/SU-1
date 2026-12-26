@@ -127,6 +127,44 @@ def run(browser, base, width):
     stale.close()
     page.reload()
     expect(page.locator('#tempo')).to_have_value('117')
+    # Example adds to a live bank, without losing the kit or duplicating hits.
+    page.click('#example')
+    expect(page.locator('#status')).to_contain_text('applied to your samples')
+    expect(page.locator('#tempo')).to_have_value('117')
+    hits = page.locator('.step[aria-pressed=true]')
+    count = hits.count()
+    assert count > 11
+    page.click('#example')
+    expect(hits).to_have_count(count)
+    page.click('#mms .memory')
+    with page.expect_download() as download:
+        click('Export project')
+    updated = json.loads(download.value.path().read_text())
+    for old, new in zip(project['pattern']['tracks'], updated['pattern']['tracks'], strict=True):
+        assert all(event in new['events'] for event in old['events'])
+        assert {**new, 'events': old['events']} == old
+        if old['type'] == 'midi':
+            assert old == new
+    page.keyboard.press('Escape')
+    click('Edit Sounds')
+    expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(0)
+    expect(page.locator('#sb-bank-note')).not_to_contain_text('Only 4')
+    expect(page.locator('.quick-start li')).to_have_count(3)
+
+    # A standalone MIDI demo still owns its eight rows on return to SB-1.
+    page.goto(base+'/projects/su-1/')
+    page.click('#example')
+    expect(hits).to_have_count(31)
+    click('Edit Sounds')
+    expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(8)
+    expect(page.locator('#sb-target option:disabled')).to_have_count(8)
+    expect(page.locator('#sb-target')).to_have_value('8')
+    page.click('#sb-randomise')
+    expect(page.locator('#sb-bank-note')).to_contain_text('8 pads are reserved')
+    expect(page.locator('#sb-pads [data-clip-id]')).to_have_count(4)
+    page.select_option('#sb-target', '11')
+    page.click('#sb-assign')
+    expect(page.locator('#sb-target')).to_have_value('8')
     for directory in (su, ek):
         page.goto(base+'/'+directory.name+'/index.html')
         assert not page.locator('#mms').count()

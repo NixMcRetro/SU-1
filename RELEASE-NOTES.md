@@ -1,7 +1,7 @@
-# StepUp SU-1 v0.12.0
+# StepUp SU-1 v0.13.0
 
-Send pads from SoundBorb SB-1, tap squares on a row and press Play. Once you have an audible bird pattern, choose **Send beat to EK-1**. The studio shows the pad and hit counts and explains when a track or volume setting prevents playback.
+Send your pads from SoundBorb SB-1 and press **Example** to add a beat. Your sounds, existing hits, mix and tempo stay in place. Pressing Example twice leaves the same beat. Press **Play** to hear it, then **Send beat to EK-1** to play along.
 
-The controls now line up across the timing and track panels. Manual bank import and audio recovery are under **Bank files**. Master volume starts at 100% for new projects. Check your device volume before playing.
+Quick Start now fits into three steps. Without a sample kit, Example still loads the MIDI demo.
 
-The offline ZIP includes the complete source and manual file tools. Automatic transfers require the hosted instruments in the same browser. Keep local samples separately.
+Extract the entire ZIP to use StepUp offline. Keep local recordings separately. Automatic transfers require the hosted studio in the same browser.
