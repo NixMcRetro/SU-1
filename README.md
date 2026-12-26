@@ -6,12 +6,11 @@ A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
 **Pick your birds. Build your beat. Play your tune.**
 
-On a studio-enabled site, choose **Try a Bird Jam** for a separate example project.
-Start in any instrument and use the three buttons above it to switch.
+On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a separate example. Switch instruments with the keys in the nameplate.
 
-* **SB-1 Sounds** — Listen to a recording, choose a pad and tap **Set Pad**. Use **My Pads** to swap individual sounds.
-* **SU-1 Beats** — Tap steps, set the tempo and choose **Jam Along**. Swapping birds in SB-1 keeps your programmed steps.
-* **EK-1 Keyboard** — Tap **Play / Stop Backing** to start the beat. Play a lead voice or select **Bird Keyboard** to play occupied pads on C4–B4. Audio starts with a tap.
+* **SB-1 Sounds** — Tap a pad to audition it, choose a recording in the library and press **Set** to replace it. For listening and queues, visit [Channel Chirp](https://mcretro.net/chirp/listen/).
+* **SU-1 Beats** — Tap steps, adjust the tempo and choose **EK-1 Keyboard**. On phones, scroll below the matrix for track and timing controls.
+* **EK-1 Keyboard** — Tap **Backing** to start or stop the beat. Play a lead voice or select **Bird keys** to play occupied pads on C4–B4.
 
 **Projects** shows saved sessions in this browser. Export a project to move it to another browser or keep a backup. Opening a file creates a copy. Links alone cannot transfer your work. Clearing site storage deletes local sessions.
 
