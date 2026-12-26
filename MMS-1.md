@@ -14,6 +14,6 @@ EK-1 bundles the validation, sample loading and rendering modules from SU-1 in s
 
 ## Cross-repo test
 
-Check out matching versions of SU-1, EK-1 and mcretro.net as siblings. With Python Playwright and Chromium installed, run `python SU-1/tests/studio.py`. Set CHROMIUM to use a system executable. The test serves the SB-1 template without the surrounding Jekyll theme, intercepts catalogue requests using the repository's four original MP3s and exercises both narrow and wide viewports. It checks for drift between the studio files.
+Check out matching versions of SU-1, EK-1 and mcretro.net as siblings. With Python Playwright and Chromium installed, run `python SU-1/tests/studio.py`. Set CHROMIUM to use a system executable. The test serves the standalone SB-1 sampler, intercepts catalogue requests using the repository's four original MP3s and exercises both narrow and wide viewports. It checks for drift between the studio files.
 
 When releasing, include studio.js and studio.css in both runtime manifests. EK-1 also requires all stepup/*.js scripts referenced by its index. Keep source archives and corresponding licence notices. Update the approved site pins and bundles from the tested releases together before deploying the SB-1 integration.

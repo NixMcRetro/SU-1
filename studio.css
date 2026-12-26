@@ -1,13 +1,65 @@
-#mms {box-sizing:border-box;width:min(100%,1040px);margin:12px auto;padding:12px 16px;border-radius:12px;background:#192b32;color:#f8f5df;font:14px/1.4 system-ui,sans-serif;text-align:left;box-shadow:inset 0 -3px #101e23}
-#mms .brand,#mms .session {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;background:none;padding:0;margin:0;position:static}
-#mms strong {color:#ffd27e;letter-spacing:.04em}
-#mms .routes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 6px;padding:0;position:static;background:none}
-#mms button,#mms input {box-sizing:border-box;max-width:100%;font:600 14px/1.3 system-ui,sans-serif;min-height:44px;height:auto;padding:6px 10px;margin:2px 0;border-radius:6px;background:#eceddf;color:#192b32;border:1px solid transparent;cursor:pointer;white-space:normal;text-transform:none;box-shadow:0 2px #0e181d}
-#mms button:hover,#mms button:focus-visible {background:#ffd27e}
-#mms button[aria-current] {background:#8fdfc7;opacity:1;cursor:default}
-#mms .session button,#mms .extras button {background:#ffd27e}
-#mms summary {cursor:pointer;color:#9fe5d2;padding:6px 0}
-#mms [role=status] {color:#ffe1a3;overflow-wrap:anywhere}
-#mms .session span {overflow-wrap:anywhere}
-#mms .extras button,#mms .recent button {margin-right:6px}
-@media(max-width:540px){#mms{padding:10px;font-size:13px}#mms .routes button{font-size:12px;padding:5px 2px}#mms .session button{width:100%}}
+/* MMS-1 sits on the existing nameplate. The cabinet supplies the key colours. */
+#mms {
+  --lamp:#ffbc55; --plastic:var(--button); --key-ink:#202622;
+  display:flex; align-items:center; gap:7px; font:700 11px/1.2 Arial,sans-serif;
+  color:#efece1; letter-spacing:.04em; margin-left:auto; min-width:0;
+}
+#mms[data-instrument=ek] { --lamp:#a9dbbc; --plastic:#c9cdc7 }
+#mms[data-instrument=sb] { --lamp:#ff8965; --plastic:#d7d5c7 }
+#mms * {box-sizing:border-box}
+#mms .routes,#mms .extras {display:flex;gap:4px}
+#mms .extras:empty,#mms [hidden]{display:none}
+#mms .routes::before {content:"MMS-1";white-space:nowrap;align-self:center;color:var(--lamp);letter-spacing:.09em;margin-right:6px}
+#mms button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;
+  text-transform:uppercase;letter-spacing:.025em;border:1px solid #191d1b;border-radius:2px;
+  color:var(--key-ink);background:var(--plastic);padding:5px 10px;
+  box-shadow:inset 0 1px #fff8,inset 0 -3px #15171148,0 1px 1px #101311;
+  cursor:pointer;min-height:34px;white-space:nowrap;
+}
+#mms button:hover:enabled{filter:brightness(1.13)}
+#mms button:focus-visible,#mms input:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+#mms button:active:enabled {transform:translateY(1px);box-shadow:inset 0 2px 3px #0005}
+#mms small {font:inherit;font-size:10px;opacity:.8}
+#mms .routes button::before {content:"";width:6px;height:6px;border-radius:50%;background:#3d423d;box-shadow:inset 0 1px 2px #111c}
+#mms [aria-current] {background:#272b29;color:#fff;box-shadow:inset 0 2px 4px #0009,0 1px #fff3;opacity:1;cursor:default}
+#mms [aria-current]::before{background:var(--lamp)!important;box-shadow:0 0 6px var(--lamp)!important}
+#mms .memory {background:#585e59;color:white}
+#mms[data-instrument=ek] button {border-radius:4px}
+#mms .extras button,#mms .session button {background:var(--lamp)}
+#mms .notice {position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:94vw;width:max-content;z-index:100;
+  color:#f2f3e6;background:#242824;border-left:4px solid var(--lamp);padding:10px 14px;font:14px/1.4 Arial,sans-serif;pointer-events:none}
+#mms dialog {width:min(430px,94vw);max-height:88dvh;background:#373c39;color:#eeede3;
+  border:2px solid #171a19;border-radius:6px;padding:18px;box-shadow:0 6px #191c19,0 20px 60px #0007;letter-spacing:normal;text-align:left}
+#mms dialog::backdrop{background:#090e0ccc}
+#mms .title,#mms .session,#mms .files {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#mms strong {color:var(--lamp);font-size:15px;text-transform:uppercase}
+#mms .session span {display:block;width:100%;background:#b9c6a0;color:#232f23;padding:12px;border:4px solid #191e19;font:600 14px/1.4 monospace;overflow-wrap:anywhere}
+#mms dialog p,#mms .message {font:14px/1.4 Arial,sans-serif}
+#mms dialog label {display:block;font:700 11px Arial,sans-serif;text-transform:uppercase;margin:18px 0 10px}
+#mms input:not([hidden]) {display:block;width:100%;padding:8px;margin-top:6px;color:#202722;background:#e1e2d7;border:2px solid #20221e;font:16px Arial,sans-serif}
+#mms .files button {flex:1}
+#mms .recent button {display:block;white-space:normal;overflow-wrap:anywhere;width:100%;margin-top:7px}
+#mms dialog button{min-height:42px}
+@media(max-width:1350px){.nameplate:has(#mms) :is(.product-spec,.model-number){display:none}}
+@media(max-width:1120px){
+  .nameplate:has(#mms){flex-wrap:wrap;gap:9px}
+  #mms{order:3;width:100%;margin:0;flex-wrap:wrap}
+  #mms .routes{flex:1}
+  #mms .routes button{flex:1}
+  #mms button{min-height:42px}
+}
+@media(max-width:740px){
+  #mms .routes::before{display:none}
+  #mms .extras{width:100%}
+  #mms .extras button{flex:1}
+  #mms .routes button{padding:5px 1px 7px;min-width:0}
+  #mms button{font-size:10px;min-height:44px;padding-inline:6px}
+  #mms .routes button{display:flex;flex-direction:column;gap:2px;position:relative}
+  #mms .routes button::before{position:absolute;top:9px;left:calc(50% - 23px);width:5px;height:5px}
+}
+@media(max-width:370px){#mms .routes button{font-size:9px}#mms .memory{padding-inline:3px;font-size:9px}}
+@media(max-width:740px){
+  #mms .memory {flex-direction:column;gap:2px}
+  #mms .memory::before{content:'MMS-1';color:var(--lamp);letter-spacing:.05em}
+}
