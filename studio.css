@@ -95,3 +95,44 @@
   .mms-guide[data-instrument=su] span{min-height:2.7em}
   .mms-guide button{min-height:44px}
 }
+
+/* One short playing guide on each cabinet. */
+.quick-start{--guide-accent:#ffbc55}
+#soundborb .quick-start{--guide-accent:#ff8965}
+.utilities .quick-start{--guide-accent:#a9dbbc}
+.quick-start>summary,#sb-queue-details>summary{
+  font:700 14px/1.4 Arial,sans-serif;letter-spacing:.015em;text-transform:none;
+  min-height:44px;align-content:center;cursor:pointer
+}
+/* Draw the disclosure indicator so WebKit never substitutes an emoji. */
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary{
+  display:flex;align-items:center;gap:8px;list-style:none
+}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::-webkit-details-marker{display:none}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::before{
+  content:"";width:7px;height:7px;margin-inline:2px 4px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:rotate(-45deg)
+}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)[open]>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+.quick-start>ol{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
+  list-style:none;counter-reset:step;margin:0;padding:4px 0 8px;
+  color:#e0e5df;font:14px/1.45 Arial,sans-serif
+}
+.quick-start li{position:relative;padding-left:30px;counter-increment:step}
+.quick-start li::before{
+  content:counter(step,decimal-leading-zero);position:absolute;left:0;
+  font:bold 15px/1.35 monospace;color:var(--guide-accent)
+}
+.quick-start b{color:#fff}
+@media(max-width:760px){/* Draw the disclosure indicator so WebKit never substitutes an emoji. */
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary{
+  display:flex;align-items:center;gap:8px;list-style:none
+}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::-webkit-details-marker{display:none}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::before{
+  content:"";width:7px;height:7px;margin-inline:2px 4px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:rotate(-45deg)
+}
+.instrument :is(.quick-start,#sb-queue-details,#bankTools)[open]>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+.quick-start>ol{grid-template-columns:1fr;gap:10px}}
