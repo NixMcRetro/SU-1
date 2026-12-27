@@ -18,9 +18,9 @@
    <div class="display" aria-label="Pattern display"><div class="display-top"><span>SEQUENCE</span><span id="lcdMode">STOP</span></div><div class="display-main"><div><span id="lcdBpm">120</span><small>BPM</small></div><div class="lcd-side"><span id="lcdSteps">16 STEPS</span><span id="lcdTrack">TRACK 01</span></div></div><div class="display-footer"><span id="lcdEvents">000 EVENTS</span><span>4/4, 1/16</span></div></div>
    <div class="control-group timing-panel"><h2>TIMING</h2>
    <div class="timing tempo-row">
-    <label for="tempoSlider">TEMPO</label>
-    <input id="tempoSlider" type="range" min="30" max="300" step="1" value="120" aria-label="Tempo in beats per minute">
-    <input id="tempo" type="number" min="30" max="300" step="any" value="120" aria-label="Exact tempo in beats per minute">
+    <label for="tempo">TEMPO</label>
+    <input id="tempo" type="range" min="30" max="300" step="1" value="120" aria-label="Tempo in beats per minute">
+    <output id="tempoValue" for="tempo">120 BPM</output>
    </div>
    <div class="timing">
     <label for="swing">SWING</label>

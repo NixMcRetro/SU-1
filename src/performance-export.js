@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 (function(){
 'use strict';
-const {importPattern,playbackTick,previewPlan}=StepUpExchange;
+const {activePattern,importPattern,playbackTick,previewPlan}=StepUpExchange;
 const channels=Array.from({length:16},(_,i)=>i).filter(i=>i!==9);
 const enc=new TextEncoder();
 const be=(v,n)=>Array.from({length:n},(_,i)=>(v>>>((n-i-1)*8))&255);
@@ -39,7 +39,7 @@ function mixedBuffer(b,gain,pan){
 }
 function exportPerformance(input,resolve,master=.5,{livePads=false,separateLevel=false}={}){
   if(!Number.isFinite(master)||master<=0||master>1)throw Error('Set a non-zero master volume before exporting.');
-  const p=importPattern(JSON.stringify(input)),solo=p.tracks.some(t=>t.solo);
+  const p=activePattern(importPattern(JSON.stringify(input))),solo=p.tracks.some(t=>t.solo);
   const audible=t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length>0;
   if(p.tracks.some(t=>t.type==='midi'&&audible(t)))throw Error('Performance export currently supports sample tracks only. Mute MIDI-note tracks or export them separately.');
   const assets=new Map(),mapping=[],notes=[],kit=structuredClone(p);

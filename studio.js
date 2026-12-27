@@ -69,10 +69,10 @@
     let index=0;
     rests.forEach((rest,i)=>{
       const beat=4*i;
-      pat.tracks[i%2].events.push({tick:beat*pat.stepTicks,velocity:106});
+      pat.tracks[i%2].events.push({tick:beat*pat.stepTicks,velocity:106,generated:true});
       for(let j=1;j<=3;j++){
         if(j===rest)continue;
-        replies[index++%replies.length].events.push({tick:(beat+j)*pat.stepTicks,velocity:j===2?94:80});
+        replies[index++%replies.length].events.push({tick:(beat+j)*pat.stepTicks,velocity:j===2?94:80,generated:true});
       }
     });
     return p;
@@ -121,7 +121,7 @@
   // Match the performance exporter's solo/mute rules. A MIDI or local row
   // cannot travel as part of an automatically generated bird backing.
   function beatInfo(project) {
-    const tracks=project.pattern?.tracks||[];
+    const tracks=project.pattern?StepUpExchange.activePattern(project.pattern).tracks:[];
     const pads=slots(project.pattern).filter(Boolean).length;
     const solo=tracks.some(t=>t.solo);
     const rows=tracks.filter(t=>t.events.length && !t.mute && t.gain>0 && (!solo||t.solo));

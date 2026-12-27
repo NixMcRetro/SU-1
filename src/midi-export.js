@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 (function(){
 'use strict';
-const {importPattern,playbackTick}=StepUpExchange;
+const {activePattern,importPattern,playbackTick}=StepUpExchange;
 const be=(v,n)=>Array.from({length:n},(_,i)=>(v>>>((n-i-1)*8))&255);
 function vlq(n){const a=[n&127];while((n=Math.floor(n/128))>0)a.unshift((n&127)|128);return a;}
 const chunk=(name,bytes)=>[...new TextEncoder().encode(name),...be(bytes.length,4),...bytes];
 function exportMidi(input){
-  const p=importPattern(JSON.stringify(input)),solo=p.tracks.some(t=>t.solo);
+  const p=activePattern(importPattern(JSON.stringify(input))),solo=p.tracks.some(t=>t.solo);
   const audible=t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length>0;
   const tracks=p.tracks.filter(t=>t.type==='midi'&&audible(t));
   const omitted=p.tracks.filter(t=>t.type==='sample'&&t.events.length).length;

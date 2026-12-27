@@ -74,15 +74,15 @@ def run(browser, base, width):
     page.click('#bankTools summary')
     expect(page.locator('#openBank')).to_be_visible()
     page.click('#bankTools summary')
-    page.fill('#tempo', '133.5')
-    page.locator('#tempo').blur()
-    expect(page.locator('#lcdBpm')).to_have_text('133.5')
+    expect(page.locator('#tempo')).to_have_attribute('type','range')
+    expect(page.locator('.tempo-row input[type=number]')).to_have_count(0)
     if width < 500:
-        assert page.locator('#tempoSlider').bounding_box()['y'] < page.locator('#play').bounding_box()['y']
-    page.locator('#tempoSlider').fill('137')
-    page.locator('#tempoSlider').press('ArrowUp')
+        assert page.locator('#tempo').bounding_box()['y'] < page.locator('#play').bounding_box()['y']
+    page.locator('#tempo').fill('137')
+    page.locator('#tempo').press('ArrowUp')
     expect(page.locator('#tempo')).to_have_value('138')
     expect(page.locator('#lcdBpm')).to_have_text('138')
+    expect(page.locator('#tempoValue')).to_have_text('138 BPM')
     if width < 500:
         assert page.locator('#matrix').bounding_box()['y'] < 550
     page.locator('.mms-guide button').click()
@@ -128,7 +128,7 @@ def run(browser, base, width):
     expect(page.locator('#mms:not([inert])')).to_be_visible()
     label = 'Triple Chirp' if number == '001' else 'Double Chirp'
     expect(page.locator('#trackName')).to_have_value(f'#{number} {label}')
-    expect(page.locator('#tempoSlider')).to_have_value('116')
+    expect(page.locator('#tempoValue')).to_have_text('116 BPM')
     expect(page.locator('#tempo')).to_have_value('116')
     assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 12
     click('Edit Sounds')
@@ -178,20 +178,41 @@ def run(browser, base, width):
     def cells():
         return hits.evaluate_all("els=>els.map(e=>[e.dataset.track,e.dataset.step])")
     first = cells()
-    assert 12 < count < 17
+    assert count == 12
     page.click('#example')
     expect(hits).to_have_count(count)
-    assert cells() != first
+    assert set(map(tuple, first)).isdisjoint(map(tuple, cells()))
     page.click('#mms .memory')
     with page.expect_download() as download:
         click('Export Project')
     updated = json.loads(download.value.path().read_text())
     for old, new in zip(project['pattern']['tracks'], updated['pattern']['tracks'], strict=True):
-        assert all(event in new['events'] for event in old['events'])
+        assert all(event['generated'] for event in new['events'])
         assert {**new, 'events': old['events']} == old
         if old['type'] == 'midi':
             assert old == new
     page.keyboard.press('Escape')
+    # Shortening preserves all pages, including through a trip to EK-1 and SB-1.
+    before = cells()
+    page.fill('#length','8')
+    page.locator('#length').blur()
+    expect(page.locator('th.outside')).to_have_count(8)
+    expect(page.locator('.step.outside:disabled')).to_have_count(96)
+    active = page.locator('.step[aria-pressed=true]:enabled').count()
+    assert 0 < active < len(before)
+    click('Jam Along')
+    click('Play / Stop')
+    page.wait_for_function(f"EK1.state.transport==='midi' && EK1.state.midiNotes==={active}")
+    click('Choose Sounds')
+    page.locator('.mms-guide button').click()
+    page.wait_for_url('**/projects/su-1/**')
+    expect(page.locator('#mms:not([inert])')).to_be_visible()
+    expect(page.locator('#length')).to_have_value('8')
+    assert cells() == before
+    page.fill('#length','32')
+    page.locator('#length').blur()
+    expect(page.locator('#lcdEvents')).to_contain_text('024')
+    assert cells() == before
     # A fresh roll uses every pad and leaves room in the bar. Re-entering
     # a generated step turns it into a hand-placed hit.
     page.once('dialog',lambda dialog: dialog.accept())
@@ -238,7 +259,7 @@ def run(browser, base, width):
     expect(page.locator('.step[aria-pressed=true]')).to_have_count(0)
     page.once('dialog', lambda dialog: dialog.accept())
     page.click('#example')
-    expect(page.locator('#tempoSlider')).to_have_value('207')
+    expect(page.locator('#tempo')).to_have_value('207')
     for directory in (su, ek):
         page.goto(base+'/'+directory.name+'/index.html')
         assert not page.locator('#mms').count()

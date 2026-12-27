@@ -14,12 +14,15 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  assert(await page.locator('#loadSample').isVisible());
  await page.locator('#example').click();
  const before=await page.locator('#lcdEvents').innerText();
+ const kick=await page.locator('.step[data-track="0"][aria-pressed="true"]').evaluateAll(
+   cells=>cells.map(cell=>Number(cell.dataset.step)*120));
+ assert.equal(kick.length,4);
  accept=false;await page.locator('#type').selectOption('local');assert.equal(await page.locator('#type').inputValue(),'midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
  accept=true;await page.locator('#type').selectOption('local');assert.equal(await page.locator('#type').inputValue(),'local');assert.equal(await page.locator('#lcdEvents').innerText(),before);
  await page.locator('#type').selectOption('midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
  await page.locator('#sampleFile').setInputFiles({name:'invalid.wav',mimeType:'audio/wav',buffer:Buffer.from([1,2,3])});await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Could not attach'));assert.equal(await page.locator('#type').inputValue(),'midi');assert.equal(await page.locator('#lcdEvents').innerText(),before);
  await page.locator('#sampleFile').setInputFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});await page.waitForFunction(()=>document.querySelector('#type').value==='local'&&document.querySelector('#sampleStatus').textContent.includes('attached'));assert.equal(await page.locator('#lcdEvents').innerText(),before);
- const demoDownload=page.waitForEvent('download');await page.locator('#save').click();const demo=JSON.parse(readFileSync(await (await demoDownload).path(),'utf8'));assert.deepEqual(demo.tracks[0].events,[0,480,960,1440].map(tick=>({tick,velocity:100})));assert.equal(demo.tracks[0].sample.sha256,sha);
+ const demoDownload=page.waitForEvent('download');await page.locator('#save').click();const demo=JSON.parse(readFileSync(await (await demoDownload).path(),'utf8'));assert.deepEqual(demo.tracks[0].events,kick.map(tick=>({tick,velocity:100})));assert.equal(demo.tracks[0].sample.sha256,sha);
  await page.reload();assert(await page.locator('#loadSample').isVisible());await page.locator('#type').selectOption('local');await page.locator('.step').first().click();
  await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&document.querySelector('#status').textContent.includes('Unresolved sample'));
  const chooser=page.waitForEvent('filechooser');await page.locator('#loadSample').click();await (await chooser).setFiles({name:'generated.wav',mimeType:'audio/wav',buffer:bytes});

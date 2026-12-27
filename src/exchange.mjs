@@ -40,13 +40,19 @@ export function playbackTick(tick,stepTicks,swing) {
 }
 export function importPattern(text) {
   const p=parseJSON(text);
-  exact(p,['format','version','ppqn','tempo','timeSignature','lengthTicks','stepTicks','swing','tracks'],[],'pattern');
+  exact(p,['format','version','ppqn','tempo','timeSignature','lengthTicks','stepTicks','swing','tracks'],['storedTicks'],'pattern');
   choice(p.format,['stepup-pattern'],'format'); choice(p.version,[1],'version'); choice(p.ppqn,[480],'ppqn');
   number(p.tempo,30,300,'tempo'); number(p.swing,0,.5,'swing');
   // Initial contract supports 4/4, sixteenth-note steps only.
   if(!Array.isArray(p.timeSignature)||p.timeSignature.length!==2||p.timeSignature[0]!==4||p.timeSignature[1]!==4) fail('timeSignature','initial contract supports 4/4');
   choice(p.stepTicks,[120],'stepTicks'); integer(p.lengthTicks,120,120*LIMITS.steps,'lengthTicks');
   if(p.lengthTicks%p.stepTicks!==0) fail('lengthTicks','must align to steps');
+  // Shortening a loop never changes the authored event positions or note lengths.
+  if ('storedTicks' in p) {
+    integer(p.storedTicks,p.lengthTicks+1,p.stepTicks*LIMITS.steps,'storedTicks');
+    if (p.storedTicks%p.stepTicks) fail('storedTicks','must align to steps');
+  }
+  const end=p.storedTicks??p.lengthTicks;
   if(!Array.isArray(p.tracks)||p.tracks.length>LIMITS.tracks) fail('tracks','expected at most 12 tracks');
   let count=0;const ids=new Set();
   p.tracks.forEach((t,i)=>{
@@ -63,13 +69,29 @@ export function importPattern(text) {
     }else{integer(t.channel,1,16,`${path}.channel`);integer(t.program,0,127,`${path}.program`);}
     if(!Array.isArray(t.events)||(count+=t.events.length)>LIMITS.events)fail(`${path}.events`,'event limit exceeded');
     t.events.forEach((e,j)=>{
-      const ep=`${path}.events[${j}]`;exact(e,t.type==='sample'?['tick','velocity']:['tick','velocity','note','gateTicks'],[],ep);
-      integer(e.tick,0,p.lengthTicks-1,`${ep}.tick`);integer(e.velocity,1,127,`${ep}.velocity`);
-      if(t.type==='midi'){integer(e.note,0,127,`${ep}.note`);integer(e.gateTicks,1,p.lengthTicks,`${ep}.gateTicks`);if(playbackTick(e.tick,p.stepTicks,p.swing)+e.gateTicks>p.lengthTicks)fail(ep,'note crosses pattern boundary after swing');}
+      const ep=`${path}.events[${j}]`;exact(e,t.type==='sample'?['tick','velocity']:['tick','velocity','note','gateTicks'],t.type==='sample'?['generated']:[],ep);
+      if ('generated' in e) boolean(e.generated,`${ep}.generated`);
+      integer(e.tick,0,end-1,`${ep}.tick`);integer(e.velocity,1,127,`${ep}.velocity`);
+      if(t.type==='midi'){integer(e.note,0,127,`${ep}.note`);integer(e.gateTicks,1,end,`${ep}.gateTicks`);if(playbackTick(e.tick,p.stepTicks,p.swing)+e.gateTicks>end)fail(ep,'note crosses pattern boundary after swing');}
     });
     t.events.sort((a,b)=>a.tick-b.tick);
   });
   return p;
+}
+// Playback, exports and the studio summary all use the same loop boundary.
+// Leave the saved pattern intact, including any gate crossing the loop end.
+export function activePattern(pattern) {
+  if (!pattern.storedTicks) return pattern;
+  const {storedTicks,...loop}=pattern;
+  loop.tracks=pattern.tracks.map(track=>{
+    let events=track.events.filter(e=>e.tick<loop.lengthTicks);
+    if (track.type==='midi') events=events.map(e=>{
+      const remaining=loop.lengthTicks-playbackTick(e.tick,loop.stepTicks,loop.swing);
+      return e.gateTicks>remaining ? {...e,gateTicks:remaining} : e;
+    });
+    return {...track,events};
+  });
+  return loop;
 }
 export function resolveSoundBorbReferences(pattern,approvedIds){
   if(!(approvedIds instanceof Set))fail('catalogue','approved recording ID set required');
@@ -80,6 +102,7 @@ export function resolveSoundBorbReferences(pattern,approvedIds){
 // Input is a validated pattern. Resolve audible samples against an explicit
 // local asset store; never fetch or silently omit an unresolved reference.
 export function previewPlan(pattern, resolveSample = () => null) {
+  pattern=activePattern(pattern);
   const secondsPerTick=60/(pattern.tempo*pattern.ppqn);
   const solo=pattern.tracks.some(t=>t.solo);
   const events=[];

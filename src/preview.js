@@ -75,13 +75,14 @@ function createPreview(onState,onPosition,onNotice,resolveSample,onDropped=()=>{
     const next=mixPlan(previewPlan(pattern,resolveSample));
     if(state==='paused'){position=mapPosition(position,plan,next);plan=next;return false;}
     const safe=Math.max(frontier,ctx.currentTime+MIN_LEAD);
-    const lengthChange=stepCount(plan)!==stepCount(next);
-    const interval=lengthChange?plan.duration:plan.stepDuration;
+    const extending=stepCount(next)>stepCount(plan);
+    const interval=extending?plan.duration:plan.stepDuration;
     const n=Math.max(0,Math.ceil((safe-anchor)/interval-1e-9));
     const cut=anchor+n*interval;
-    const step=lengthChange?0:n%stepCount(plan);
+    const offset=n%stepCount(plan);
+    const step=extending||offset>=stepCount(next)?0:offset;
     pending={plan:next,cut,anchor:cut-step*next.stepDuration};
-    return lengthChange;
+    return extending;
   }
   function schedule(from,to){
     if(to<=from)return;

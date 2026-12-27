@@ -34,3 +34,12 @@ test('studio backing level travels in MIDI and leaves the live kit at full level
   assert.deepEqual(ordinary,render(.25,{separateLevel:false}));
   assert.notDeepEqual(ordinary.soundfont,quiet.soundfont);
 });
+test('performance exports only the active hits and needs no audio for grey steps',()=>{
+  const x=p();
+  x.storedTicks=x.lengthTicks;
+  x.lengthTicks=120;
+  const r=exportPerformance(x,t=>t.id==='a'?assets.a:null,1);
+  const on=readMidi(r.midi).filter(e=>(e.status&240)===144);
+  assert.deepEqual(on.map(e=>[e.tick,...e.data]),[[0,60,100]]);
+  assert.equal(x.tracks[0].events.length,3);
+});
