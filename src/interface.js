@@ -140,19 +140,31 @@
     $('tempoValue').textContent=pattern.tempo+' BPM';
     $('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);
   }
-  function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));renderTempo();$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}-${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
+  function renderLength(){
+    const steps=count();
+    const label=steps+(steps===1?' STEP':' STEPS');
+    $('length').value=steps;
+    $('length').setAttribute('aria-valuetext',label);
+    $('lengthValue').textContent=label;
+    $('lcdSteps').textContent=label;
+  }
+  function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));renderTempo();$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;renderLength();$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}-${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
   function bindNumber(id,fn,message){$(id).addEventListener('change',e=>{const value=e.target.valueAsNumber;mutate(p=>fn(p,value),message);});}
   const editTrack=(fn,message)=>mutate(p=>fn(p.tracks[selected]),message);
   $('tempo').addEventListener('input',e=>{
     const value=e.target.valueAsNumber;
     if(value!==pattern.tempo)mutate(p=>p.tempo=value,'Tempo updated.',null,renderTempo);
   });
-  bindNumber('length',(p,n)=>{
-    const end=p.storedTicks??p.lengthTicks;
-    p.lengthTicks=n*p.stepTicks;
-    if(p.lengthTicks<end)p.storedTicks=end;
-    else delete p.storedTicks;
-  },'Pattern length updated.');
+  $('length').addEventListener('input',e=>{
+    const n=e.target.valueAsNumber;
+    if(n===count())return;
+    mutate(p=>{
+      const end=p.storedTicks??p.lengthTicks;
+      p.lengthTicks=n*p.stepTicks;
+      if(p.lengthTicks<end)p.storedTicks=end;
+      else delete p.storedTicks;
+    },'Pattern length updated.');
+  });
   $('swing').addEventListener('input',e=>$('swingValue').textContent=`${e.target.value}%`);$('swing').addEventListener('change',e=>mutate(p=>p.swing=Number(e.target.value)/100,'Swing updated.'));
   $('trackName').addEventListener('change',e=>editTrack(t=>t.name=e.target.value,'Track name updated.'));
   function sourceOf(t){return t.type==='midi'?'midi':t.sample.source;}
