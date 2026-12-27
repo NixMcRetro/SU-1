@@ -55,7 +55,7 @@
     pat.tempo=96+Math.floor(Math.random()*25);
     pat.lengthTicks=32*pat.stepTicks;
     const lead=(kit[0].name||kit[0].title).replace(/^#\d+\s*(?:- )?/, '');
-    p.name=lead+' Jam · '+pat.tempo+' BPM · '+p.id.slice(0,5).toUpperCase();
+    p.name=lead+' Jam · '+p.id.slice(0,5).toUpperCase();
     pat.tracks.forEach((track,i)=>{
       const clip=kit[i];
       track.name=(clip.name||clip.title).slice(0,80);
@@ -161,7 +161,7 @@
           </label>
           <button type="button" data-delete hidden>Delete</button>
         </div>
-        <p>Saved in this browser. Expired projects are removed when the studio opens. Export a backup and keep local samples separately.</p>
+        <p>Saved in this browser. Expired projects are removed on opening the studio. Back up local samples separately.</p>
         <div class="message" aria-live="polite"></div><div class="recent"></div>
       </dialog>`;
     const plate=document.querySelector('.instrument .nameplate');
@@ -260,7 +260,7 @@
       guideProject();
       const pat=p.pattern;
       find('.memory').title='MMS-1 · '+p.name;
-      find('.session span').textContent=p.name+' · '+slots(pat).filter(Boolean).length+' sounds'+
+      find('.session span').textContent=p.name+'\n'+slots(pat).filter(Boolean).length+' sounds'+
         (pat?' · '+pat.tempo+' BPM · '+pat.lengthTicks/pat.stepTicks+' steps':'');
     }
     function snapshot() {

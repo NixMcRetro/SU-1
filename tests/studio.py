@@ -270,7 +270,9 @@ def random_jams(browser, base):
         expect(page.locator('[data-jam-expiry]')).to_have_value('30')
         expect(page.locator('[data-expiry]')).to_have_value('30')
         jam = project()
-        assert 'expiryDays' not in jam and ' BPM ' in jam['name']
+        assert 'expiryDays' not in jam and ' Jam · ' in jam['name']
+        assert page.locator('#mms .session span').text_content().count('BPM') == 1
+        assert page.locator('#mms dialog p').first.evaluate("el=>getComputedStyle(el).fontSize") == '14px'
         assert jam['id'] not in ids
         ids.add(jam['id'])
         pattern = jam['pattern']
