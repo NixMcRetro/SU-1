@@ -18,9 +18,9 @@ The studio needs all three project paths on the same origin. Standalone download
 
 ## Play and Make a Pattern
 
-The hosted and published development preview is [v0.15.1](https://github.com/NixMcRetro/SU-1/releases/tag/v0.15.1). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+Download [v0.15.2](https://github.com/NixMcRetro/SU-1/releases/tag/v0.15.2). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
-Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. The preview uses triangle-wave MIDI tones rather than General MIDI instruments.
+Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. SU-1 uses triangle-wave MIDI tones rather than General MIDI instruments.
 
 ## Samples and SoundBorb
 
@@ -36,11 +36,11 @@ For manual file transfer, export a bank from [SoundBorb SB-1](https://mcretro.ne
 
 ## Technical Information
 
-The preview supports up to 32 scheduled or active voices and 512 audible events per pattern. Pausing does not retrigger interrupted notes on resume. The following sections describe exports, mixer behaviour, and live editing in more detail.
+SU-1 supports up to 32 scheduled or active voices and 512 audible events per pattern. Pausing does not retrigger interrupted notes on resume. The following sections describe exports, mixer behaviour, and live editing in more detail.
 
 Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`).
 
-In the [v0.15.1 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.15.1), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.15.1/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.15.1/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
+In the [v0.15.2 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.15.2), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.15.2/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.15.2/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
 
 See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 
@@ -64,7 +64,7 @@ Hold the key to hear the entire unlooped recording; note-off may cut it short. T
 
 EXPORT PERFORMANCE creates a standard ZIP with a matched SMF format 0, SF2.01 bank, and human-readable mapping. Load both in EK-1 with Original instruments and original tempo. One sample-only cycle plus full natural tails; overlapping hits on the same slot use separate melodic channels to avoid EK-1's same-channel/key replacement. Muted, solo-excluded, zero-gain, and empty tracks are omitted. Audible generic MIDI tracks are explicitly rejected (export separately). Slot keys remain 60-71, bank/program 0.
 
- Preview gain, master, conservative overlap scale, stereo pan and edge fades are baked into stereo PCM; MIDI velocities remain editable. Synth velocity curves, output trim, effects, envelopes, timing jitter and voice limits may differ; this is not a bit-identical audio render. MIDI loop includes the exported tail, not the original grid boundary. 
+ Playback gain, master, conservative overlap scale, stereo pan and edge fades are baked into stereo PCM; MIDI velocities remain editable. Synth velocity curves, output trim, effects, envelopes, timing jitter and voice limits may differ; this is not a bit-identical audio render. MIDI loop includes the exported tail, not the original grid boundary.
 
 Extreme overlap, missing audio, unsupported rates, and excessive memory are rejected. Standalone MIDI, SoundFont, and JSON exports are unchanged. No source recording is modified. See the ZIP read-me for slot provenance and channels.
 

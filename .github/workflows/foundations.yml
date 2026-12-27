@@ -107,7 +107,7 @@ jobs:
         with:
           name: SU-1-tested-offline-package
           path: package
-      - name: Publish exact tested development release
+      - name: Publish Verified Release
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ${{ inputs.publish_version }}
@@ -136,4 +136,4 @@ jobs:
           zip="SU-1-$tag-offline.zip"
           mv package/SU-1-offline.zip "$zip"
           sha256sum "$zip" > "$zip.sha256"
-          gh release create "$tag" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "StepUp SU-1 $tag" --notes-file RELEASE-NOTES.md --prerelease
+          gh release create "$tag" "$zip" "$zip.sha256" --target "$GITHUB_SHA" --title "StepUp SU-1 $tag" --notes-file RELEASE-NOTES.md --latest
