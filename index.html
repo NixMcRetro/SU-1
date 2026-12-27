@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>StepUp SU-1</title>
+<title>StepUp SU-1 - McRetro Music Studio</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
 <script defer src="sounds.js"></script>
@@ -26,7 +26,12 @@
     <label for="swing">SWING</label>
     <input id="swing" type="range" min="0" max="50" step="0.1" value="0">
     <output id="swingValue" for="swing">0%</output>
-   </div><label class="length" for="length">PATTERN LENGTH <input id="length" type="number" min="1" max="64" step="1" value="16"> <span>STEPS</span></label></div>
+   </div>
+   <div class="timing length">
+    <label for="length">PATTERN LENGTH</label>
+    <input id="length" type="range" min="1" max="64" step="1" value="16">
+    <output id="lengthValue" for="length">16 STEPS</output>
+   </div></div>
    <div class="control-group memory"><h2>PATTERN MEMORY</h2><div class="buttons"><button id="example" type="button">EXAMPLE</button><button id="clear" type="button">CLEAR STEPS</button><button id="open" type="button">OPEN PATTERN</button><button id="save" type="button">SAVE PATTERN</button><button id="exportMidi" type="button">EXPORT MIDI</button><button id="exportSoundFont" type="button">EXPORT SOUNDFONT</button><button id="exportPerformance" type="button">EXPORT PERFORMANCE</button></div><input id="file" type="file" accept=".json,application/json" hidden></div>
    <div class="control-group bank-controls">
     <details id="bankTools" open>

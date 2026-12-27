@@ -165,7 +165,6 @@
         <div class="message" aria-live="polite"></div><div class="recent"></div>
       </dialog>`;
     const plate=document.querySelector('.instrument .nameplate');
-    document.title=plate.querySelector('h1').textContent+' | McRetro Music Studio';
     plate.append(bar);
     const guide=document.createElement('section');
     guide.className='mms-guide';

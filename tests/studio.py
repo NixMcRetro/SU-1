@@ -194,7 +194,9 @@ def run(browser, base, width):
     page.keyboard.press('Escape')
     # Shortening preserves all pages, including through a trip to EK-1 and SB-1.
     before = cells()
+    expect(page.locator('.timing input[type=range]')).to_have_count(3)
     page.fill('#length','8')
+    expect(page.locator('#lengthValue')).to_have_text('8 STEPS')
     page.locator('#length').blur()
     expect(page.locator('th.outside')).to_have_count(8)
     expect(page.locator('.step.outside:disabled')).to_have_count(96)
@@ -281,7 +283,7 @@ def random_jams(browser, base):
     def check_header(title):
         expect(page.locator('#mms:not([inert])')).to_be_visible()
         expect(page.locator('.nameplate h1')).to_have_text(title)
-        expect(page).to_have_title(title+' | McRetro Music Studio')
+        expect(page).to_have_title(title+' - McRetro Music Studio')
         expect(page.locator('.nameplate .version')).to_have_count(0)
         expect(page.locator('.utilities .quick-start li')).to_have_count(3)
         for width in (320, 390, 768, 1041, 1440):
