@@ -20,7 +20,7 @@ function catalogue(manifest,tags){
     const oldName=(prefix+' - '+tag.categories.join(' / ')).slice(0,80);
     const sound=globalThis.SoundBorbNames?.lookup(id,tag.number);
     approved.set(id,{id,number:tag.number,duration:clip.duration,name:sound?.name||oldName,
-      aliases:[oldName,prefix+' '+clip.collection,prefix+' '+tag.categories.join(' / ')]});
+      aliases:[...(sound?.aliases||[]).map(label=>prefix+' '+label),oldName,prefix+' '+clip.collection,prefix+' '+tag.categories.join(' / ')]});
   }
   require(approved.size>0,'No approved recordings');
   return approved;

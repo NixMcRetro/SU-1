@@ -47,11 +47,11 @@ def run(browser, base, width):
 
     def click(label):
         before = urlparse(page.url).path
-        if label in ('Try a Bird Jam','Export project'):
+        if label in ('Try a Bird Jam','Export Project'):
             page.locator('#mms button').filter(has_text=label).first.click()
         else:
             page.locator(':is(#mms,.mms-guide) [title*="'+label+'"]').first.click()
-        if label not in ("Play / Stop","Bird Keyboard","Export project"):
+        if label not in ("Play / Stop","Bird Keyboard","Export Project"):
             page.wait_for_url(lambda url: urlparse(url).path != before)
         expect(page.locator('#mms:not([inert])')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
@@ -64,15 +64,16 @@ def run(browser, base, width):
     expect(status).to_contain_text('Press Play')
     expect(page.locator('#master')).to_have_value('100')
     expect(page.locator('#openBank')).to_be_hidden()
-    expect(page.locator('.mms-guide')).to_contain_text('12 pads · 24 hits')
+    expect(page.locator('.mms-guide')).to_contain_text('12 pads, 24 hits')
     if width > 820:
         fields = page.locator('.track-controls :is(input,select):visible').evaluate_all(
             'els => els.map(e => e.getBoundingClientRect().bottom)')
         assert max(fields)-min(fields)<1, fields
-        guide = page.locator('.mms-guide button').bounding_box()
-        memory = page.locator('#open').bounding_box()
-        assert abs(guide['y'] - memory['y']) < 1, (guide, memory)
-        assert abs(guide['height'] - memory['height']) < 1, (guide, memory)
+    expect(page.locator('.nameplate + .mms-guide')).to_be_visible()
+    expect(page.locator('.utilities #bankTools')).to_have_count(1)
+    page.click('#bankTools summary')
+    expect(page.locator('#openBank')).to_be_visible()
+    page.click('#bankTools summary')
     page.fill('#tempo', '116')
     page.locator('#tempo').blur()
     if width < 500:
@@ -85,7 +86,7 @@ def run(browser, base, width):
     expect(page.locator('#backingVolume')).to_have_value('100')
     page.locator('#volume').evaluate("e=>{e.value=61;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     click('Play / Stop')
-    expect(page.locator('.mms-guide .extras button').first).to_contain_text('Stop beat')
+    expect(page.locator('.mms-guide .extras button').first).to_contain_text('Stop Beat')
     expect(status).to_contain_text('Playing backing')
     page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===24 && EK1.outputPeak()>0.00001")
     click('Bird Keyboard')
@@ -123,7 +124,7 @@ def run(browser, base, width):
     click('Edit Beat')
     page.click('#mms .memory')
     with page.expect_download() as download:
-        click('Export project')
+        click('Export Project')
     path = download.value.path()
     project = json.loads(path.read_text())
     assert len(project['pattern']['tracks'][0]['events']) == 4
@@ -163,7 +164,7 @@ def run(browser, base, width):
     assert cells() != first
     page.click('#mms .memory')
     with page.expect_download() as download:
-        click('Export project')
+        click('Export Project')
     updated = json.loads(download.value.path().read_text())
     for old, new in zip(project['pattern']['tracks'], updated['pattern']['tracks'], strict=True):
         assert all(event in new['events'] for event in old['events'])
@@ -236,10 +237,14 @@ def random_jams(browser, base):
             positions = page.evaluate("""() => {
               const rect = el => {const r=el.getBoundingClientRect();return [r.x,r.y,r.height,r.width].map(Math.round)};
               const labels = [...document.querySelectorAll('.nameplate h1,.nameplate h1+p')];
-              const buttons = [...document.querySelectorAll('#mms .routes button,#mms .memory')];
-              return [...labels.map(el=>rect(el).slice(0,3)), ...buttons.map(rect)];
+              const buttons = [...document.querySelectorAll('#mms .routes button,#mms .memory,.mms-guide,.mms-guide strong')];
+              return [...labels.map(el=>rect(el).slice(0,3)), ...buttons.map(el=>el.closest(".mms-guide")?rect(el).slice(0,2):rect(el))];
             }""")
-            assert len(positions) == 6
+            assert len(positions) == 8
+            for selector in ('.mms-guide', 'footer', '#mms'):
+                text = page.locator(selector).inner_text()
+                assert not set(text).intersection('\u00b7\u2013\u2014\u2026'), text
+            expect(page.locator('footer > span')).to_have_text(title+' (McRetro Music Studio)')
             assert positions == sizes.setdefault(width, positions), (title, width, positions, sizes[width])
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     def project():
@@ -270,7 +275,7 @@ def random_jams(browser, base):
         expect(page.locator('[data-jam-expiry]')).to_have_value('30')
         expect(page.locator('[data-expiry]')).to_have_value('30')
         jam = project()
-        assert 'expiryDays' not in jam and ' Jam · ' in jam['name']
+        assert 'expiryDays' not in jam and jam['name'].endswith(' Jam '+jam['id'][:5].upper())
         assert page.locator('#mms .session span').text_content().count('BPM') == 1
         assert page.locator('#mms dialog p').first.evaluate("el=>getComputedStyle(el).fontSize") == '14px'
         assert jam['id'] not in ids
