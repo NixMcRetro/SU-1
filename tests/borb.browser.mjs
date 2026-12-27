@@ -16,7 +16,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
  const browser=await type.launch({headless:true,...(name==='chromium'?{args:['--autoplay-policy=no-user-gesture-required']}:name==='firefox'?{firefoxUserPrefs:{'media.autoplay.default':0,'media.autoplay.blocking_policy':0}}:{})});
  try{for(const width of process.env.SU1_BROWSER_PROFILE==='core'?[name==='webkit'?390:1280]:[1280,390]){
   const page=await browser.newPage({viewport:{width,height:1000},acceptDownloads:true}),errors=[],audio=[],unexpected=[];let balanced=false,accept=true,real=false,partial=false;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>accept?d.accept():d.dismiss());
-  const runtime=new Set(['index.html','style.css','studio.js','studio.css','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js','src/soundfont-export.js','src/performance-export.js']);
+  const runtime=new Set(['index.html','style.css','studio.js','studio.css','sounds.js','src/exchange.browser.js','src/assets.js','src/borb-bank.js','src/preview.js','src/interface.js','src/midi-export.js','src/soundfont-export.js','src/performance-export.js']);
   // Record native buffer scheduling without altering source timing or audio.
   await page.addInitScript(()=>{
     const log=[];Object.defineProperty(globalThis,'su1NativeStarts',{value:log});
@@ -44,7 +44,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   accept=true;
   const chooser=page.waitForEvent('filechooser');await page.locator('#openBank').click();await (await chooser).setFiles(payload(bank));
   await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('SoundBorb ready'));
-  assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');assert.equal(await page.locator('.track-title').nth(0).innerText(),'#001 - Chirps');assert.equal(await page.locator('.track-title').nth(1).innerText(),'Empty slot 02');assert.equal(await page.locator('.track-title').nth(2).innerText(),'#001 - Chirps');assert.deepEqual(audio,[root+'audio/'+id+'.mp3']);
+  assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');assert.equal(await page.locator('.track-title').nth(0).innerText(),'#001 Triple Chirp');assert.equal(await page.locator('.track-title').nth(1).innerText(),'Empty slot 02');assert.equal(await page.locator('.track-title').nth(2).innerText(),'#001 Triple Chirp');assert.deepEqual(audio,[root+'audio/'+id+'.mp3']);
   await page.locator('.step').first().click();const old=await page.locator('#lcdEvents').innerText();
   await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001,null,{timeout:15000});const start=await page.evaluate(()=>StepUpDiagnostics.time);await page.waitForFunction(t=>StepUpDiagnostics.time>t+.1,start);
   await page.screenshot({path:'artifacts/su1-'+name+'-'+width+'-borb.png',fullPage:true});await page.locator('#stop').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='stopped'&&StepUpDiagnostics.rms()<.00001);
@@ -58,7 +58,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     const actualBank={...bank,slots:['chirperzz-048','chirperzz-048',...Array(10).fill(null)]};
     partial=true;await page.locator('#bankFile').setInputFiles(payload(actualBank));await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('HTTP 200'));assert.equal(await page.locator('#lcdEvents').innerText(),'001 EVENTS');
     partial=false;await page.locator('#bankFile').setInputFiles(payload(actualBank));await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('SoundBorb ready'));
-    assert.match(await page.locator('#sampleStatus').innerText(),/#135 - Humans.*1\.\d\d s.*attached/);
+    assert.match(await page.locator('#sampleStatus').innerText(),/#135 Rapid Voice.*1\.\d\d s.*attached/);
     await page.locator('#length').fill('64');await page.locator('#length').press('Tab');
     // A three-second silent lead-in allows for delayed WebKit timer dispatch
     // during audio-context startup without weakening the measurement gates.
