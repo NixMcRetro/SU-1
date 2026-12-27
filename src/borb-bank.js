@@ -16,7 +16,11 @@ function catalogue(manifest,tags){
     ids.add(id);numbers.add(tag.number);
     if(tag.disposition==='exclude'){require(!tag.categories.length,'Excluded recording has categories');continue;}
     require(tag.categories.length>0&&clip.src==='audio/'+id+'.mp3'&&Number.isFinite(clip.duration)&&clip.duration>0&&clip.duration<=30,'Invalid approved recording');
-    approved.set(id,{id,number:tag.number,duration:clip.duration,name:('#'+String(tag.number).padStart(3,'0')+' - '+tag.categories.join(' / ')).slice(0,80)});
+    const prefix='#'+String(tag.number).padStart(3,'0');
+    const oldName=(prefix+' - '+tag.categories.join(' / ')).slice(0,80);
+    const sound=globalThis.SoundBorbNames?.lookup(id,tag.number);
+    approved.set(id,{id,number:tag.number,duration:clip.duration,name:sound?.name||oldName,
+      aliases:[oldName,prefix+' '+clip.collection,prefix+' '+tag.categories.join(' / ')]});
   }
   require(approved.size>0,'No approved recordings');
   return approved;
@@ -52,7 +56,13 @@ async function prepare({text,pattern,profile,decode,localBytes}){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
   try{
     const {approved,tags}=await loadCatalogue(controller.signal);
-    let next=pattern;
+    // Refresh legacy automatic labels without changing custom track names.
+    let next=structuredClone(pattern);
+    for(const track of next.tracks){
+      if(track.sample?.source!=='soundborb')continue;
+      const clip=approved.get(track.sample.id);
+      if(clip?.aliases.includes(track.name))track.name=clip.name;
+    }
     if(text!==undefined){const bank=importSampleBank(text,new Set(approved.keys()));next=bankPattern(pattern,bank,approved,profile);}
     const refs=next.tracks.filter(t=>t.type==='sample'&&t.sample.source==='soundborb').map(t=>t.sample);
     if(!refs.length&&text===undefined)throw Error('No SoundBorb references in this pattern.');

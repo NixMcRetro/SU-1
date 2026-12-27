@@ -50,10 +50,12 @@
     const pool=clips.filter(c=>c.duration<=1.5 && !used.has(c.id));
     if(pool.length<12)throw Error('Not enough new sounds. Please reload the sound library.');
     const kit=shuffle(pool).slice(0,12);
-    const p=fresh('Bird Jam #'+String(kit[0].number).padStart(3,'0'));
+    const p=fresh();
     const pat=p.pattern=build(null,kit.map(c=>c.id),'original');
     pat.tempo=96+Math.floor(Math.random()*25);
     pat.lengthTicks=32*pat.stepTicks;
+    const lead=(kit[0].name||kit[0].title).replace(/^#\d+\s*(?:- )?/, '');
+    p.name=lead+' Jam · '+pat.tempo+' BPM · '+p.id.slice(0,5).toUpperCase();
     pat.tracks.forEach((track,i)=>{
       const clip=kit[i];
       track.name=(clip.name||clip.title).slice(0,80);
@@ -144,6 +146,7 @@
         <div class="title"><strong>McRetro Music Studio</strong><button type="button" class="close">Close</button></div>
         <p>Pick your birds. Build your beat. Play your tune.</p>
         <div class="session"><span></span><button type="button">Try a Bird Jam</button></div>
+        <label class="jam-life">Keep new jams<select data-jam-expiry></select></label>
         <label>Project name<input maxlength="60"></label>
         <div class="files"><button data-save>Export project</button><button data-open>Open project</button></div>
         <input hidden type="file" accept=".json">
@@ -308,6 +311,17 @@
 
     }
     const jam=find('.session button');
+    // Local preference for future jams only. Each existing project keeps its own expiry.
+    const life=find('[data-jam-expiry]'), lifeKey='mms-1.jamExpiry';
+    life.replaceChildren(...Array.from(expiry.options,o=>o.cloneNode(true)));
+    try {
+      const days=localStorage.getItem(lifeKey);
+      if(['7','30','90'].includes(days))life.value=days;
+    } catch {}
+    life.onchange=()=>{
+      try {localStorage.setItem(lifeKey,life.value);}
+      catch {status('New jam expiry applies this time only.');}
+    };
     jam.onclick=async()=>{
       const controller=new AbortController();
       const cancel=()=>controller.abort();
@@ -321,7 +335,9 @@
           Array.from((await StepUpBorb.loadCatalogue(controller.signal)).approved.values());
         if(!dialog.open || controller.signal.aborted)return;
         snapshot();
-        await go(key==='sb'?'su':key,demo(clips,p.pattern));
+        const next=demo(clips,p.pattern);
+        next.expiryDays=Number(life.value);
+        await go(key==='sb'?'su':key,next);
       } catch(e) {
         if(dialog.open)status('Could not start a jam. '+e.message+' Please try again.');
       } finally {

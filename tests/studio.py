@@ -107,7 +107,8 @@ def run(browser, base, width):
     page.locator('.mms-guide button').click()
     page.wait_for_url('**/projects/su-1/**')
     expect(page.locator('#mms:not([inert])')).to_be_visible()
-    expect(page.locator('#trackName')).to_have_value(f'#{number} Beep Boop')
+    label = 'Triple Chirp' if number == '001' else 'Double Chirp'
+    expect(page.locator('#trackName')).to_have_value(f'#{number} {label}')
     expect(page.locator('#tempo')).to_have_value('116')
     assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 12
     click('Edit Sounds')
@@ -117,6 +118,8 @@ def run(browser, base, width):
     click('Bird Keyboard')
     page.wait_for_function("EK1.state.soundfont && EK1.state.engine==='soundfont'")
     assert page.evaluate("EK1.state.engine==='soundfont'")
+    page.keyboard.press('z')
+    expect(page.locator('#displayMain')).to_have_text(f'#{number} {label}')
     click('Edit Beat')
     page.click('#mms .memory')
     with page.expect_download() as download:
@@ -251,6 +254,9 @@ def random_jams(browser, base):
     for source in ('sb', 'su', 'ek', 'ek'):
         page.click('#mms .memory')
         before = page.url
+        if source == 'sb':
+            expect(page.locator('[data-jam-expiry]')).to_have_value('0')
+            page.select_option('[data-jam-expiry]', '30')
         if source == 'su':
             # A failed lookup must leave the current kit intact and allow retry.
             page.route('**/tags.json', lambda route: route.abort(), times=1)
@@ -261,7 +267,10 @@ def random_jams(browser, base):
         page.wait_for_url(lambda url: url != before)
         check_header('Electronic Keyboard EK-1' if source=='ek' else 'StepUp SU-1')
         page.click('#mms .memory')
+        expect(page.locator('[data-jam-expiry]')).to_have_value('30')
+        expect(page.locator('[data-expiry]')).to_have_value('30')
         jam = project()
+        assert 'expiryDays' not in jam and ' BPM ' in jam['name']
         assert jam['id'] not in ids
         ids.add(jam['id'])
         pattern = jam['pattern']
@@ -351,7 +360,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     for path in sb.iterdir():
         if path.suffix in ('.css','.js','.html'):
             (dest/path.name).symlink_to(path)
-    for name in ('studio.css','studio.js'):
+    for name in ('studio.css','studio.js','sounds.js'):
         assert (su/name).read_bytes()==(ek/name).read_bytes()==(sb/name).read_bytes()
     for directory in (su,ek):
         (root/directory.name).symlink_to(directory)
