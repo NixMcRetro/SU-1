@@ -476,7 +476,7 @@
     "chirps-sleep-229": [509, "Crunches", "Long Crunch"]
   };
   function lookup(id, number) {
-    const row = Object.hasOwn(names,id) && names[id];
+    const row = Object.prototype.hasOwnProperty.call(names,id) && names[id];
     if (!row || row[0] !== number) return null;
     const [,group,label] = row;
     return {group,label,name:'#'+String(number).padStart(3,'0')+' '+label};

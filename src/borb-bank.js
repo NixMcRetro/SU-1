@@ -4,7 +4,7 @@
 const {SB1,importSampleBank,importPattern}=StepUpExchange;
 const ROOT='https://mcretro.net/chirp/soundborb/';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id);
-const own=(o,k)=>o&&Object.hasOwn(o,k);
+const own=(o,k)=>o&&Object.prototype.hasOwnProperty.call(o,k);
 const require=(condition,message)=>{if(!condition)throw Error(message);};
 function catalogue(manifest,tags){
   require(manifest?.version===4&&Array.isArray(manifest.clips)&&manifest.clips.length<=4096&&tags?.version===1&&Array.isArray(tags.categories)&&tags.clips&&Object.keys(tags.clips).length===manifest.clips.length,'Invalid SoundBorb catalogue');

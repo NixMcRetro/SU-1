@@ -12,7 +12,7 @@ const fail = (path, reason) => { throw new TypeError(`${path}: ${reason}`); };
 const object = (v, path) => { if (!v || typeof v !== 'object' || Array.isArray(v)) fail(path, 'expected object'); };
 const exact = (v, required, optional, path) => {
   object(v, path);
-  for (const k of required) if (!Object.hasOwn(v,k)) fail(`${path}.${k}`, 'required');
+  for (const k of required) if (!Object.prototype.hasOwnProperty.call(v,k)) fail(`${path}.${k}`, 'required');
   for (const k of Object.keys(v)) if (!required.includes(k) && !optional.includes(k)) fail(`${path}.${k}`, 'unknown field');
 };
 const integer = (v,min,max,p) => { if (!Number.isSafeInteger(v) || v<min || v>max) fail(p,`expected integer ${min}..${max}`); };
@@ -61,7 +61,7 @@ function importPattern(text) {
     if(t.type==='sample') {
       object(t.sample,`${path}.sample`);choice(t.sample.source,['soundborb','local'],`${path}.sample.source`);
       if(t.sample.source==='soundborb'){exact(t.sample,['source','id','profile'],[],`${path}.sample`);choice(t.sample.profile,['original','balanced'],`${path}.sample.profile`);}
-      else {exact(t.sample,['source','id'],['sha256'],`${path}.sample`);if(Object.hasOwn(t.sample,'sha256')&&(typeof t.sample.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(t.sample.sha256)))fail(`${path}.sample.sha256`,'invalid SHA-256');}
+      else {exact(t.sample,['source','id'],['sha256'],`${path}.sample`);if(Object.prototype.hasOwnProperty.call(t.sample,'sha256')&&(typeof t.sample.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(t.sample.sha256)))fail(`${path}.sample.sha256`,'invalid SHA-256');}
       id(t.sample.id,`${path}.sample.id`);
     }else{integer(t.channel,1,16,`${path}.channel`);integer(t.program,0,127,`${path}.program`);}
     if(!Array.isArray(t.events)||(count+=t.events.length)>LIMITS.events)fail(`${path}.events`,'event limit exceeded');
