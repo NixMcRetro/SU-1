@@ -9,7 +9,63 @@
   const track=(i,id=`t${i+1}`)=>({id,name:`Track ${pad(i+1)}`,type:'midi',channel:i+1,program:0,gain:.8,pan:0,mute:false,solo:false,events:[]});
   const blank=()=>valid({format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:0,tracks:Array.from({length:12},(_,i)=>track(i))});
   const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13]];
-  const example=()=>{const p=blank();const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];p.tracks.forEach((t,i)=>{t.name=names[i]||t.name;t.events=(beats[i]||[]).map(s=>({tick:s*120,velocity:100,note:36+i*5,gateTicks:60}));});return valid(p);};
+  let variation=0, demoRevision=-1;
+  function example(){
+    const p=blank();
+    const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];
+    variation=(variation+1+Math.floor(Math.random()*15))%16;
+    names.forEach((name,i)=>{
+      const t=p.tracks[i];
+      t.name=name;
+      // Keep the pulse and backbeat, vary the syncopation around them.
+      const offset=i<2?0:i===2?variation%2:variation;
+      t.events=beats[i].map(s=>({tick:((s+offset)%16)*120,velocity:100,note:36+i*5,gateTicks:60}));
+    });
+    return valid(p);
+  }
+  function shuffle(values){
+    for(let i=values.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [values[i],values[j]]=[values[j],values[i]];
+    }
+    return values;
+  }
+  // Only the last roll in this session is replaceable. Imported hits and
+  // anything the player has edited are part of the pattern.
+  let generated=new Map();
+  function rollSamples(p,hasPads,next){
+    const kit=p.tracks.filter(t=>hasPads?t.sample?.source==='soundborb':t.type==='sample');
+    const occupied=new Set();
+    for(const t of kit){
+      t.events=t.events.filter(e=>!generated.get(t.id)?.has(e.tick));
+      for(const e of t.events)occupied.add(Math.floor(e.tick/p.stepTicks));
+      next.set(t.id,new Set());
+    }
+    const length=p.lengthTicks/p.stepTicks;
+    for(let start=0;start<length;start+=16){
+      const size=Math.min(length-start,16);
+      const free=Array.from({length:size},(_,i)=>i+start).filter(s=>!occupied.has(s));
+      const pulse=free.filter(s=>s%4===0);
+      const offbeat=shuffle(free.filter(s=>s%4!==0));
+      // One hit per available step at most. Leave rests, even with all twelve pads.
+      const count=Math.min(Math.ceil(free.length*.75),kit.length+4);
+      const steps=pulse.concat(offbeat).slice(0,count);
+      const rows=[kit[0],...shuffle(kit.slice(1))];
+      while(rows.length<steps.length)rows.push(kit[rows.length%Math.min(kit.length,3)]);
+      if(steps.length && !pulse.length)shuffle(rows);
+      // A random draw can match the previous roll, especially with one pad.
+      if(steps.length && steps.every((s,i)=>generated.get(rows[i].id)?.has(s*p.stepTicks))){
+        const spare=free.find(s=>!steps.includes(s));
+        if(spare!==undefined)steps[steps.length-1]=spare;
+        else if(kit.length>1)[rows[0],rows[1]]=[rows[1],rows[0]];
+      }
+      steps.forEach((s,i)=>{
+        const t=rows[i],tick=s*p.stepTicks;
+        t.events.push({tick,velocity:s%4?82:106});
+        next.get(t.id).add(tick);
+      });
+    }
+  }
   let pattern=blank(),selected=0,page=0,revision=0,playingStep=-1,loading=false,pickerTarget=null;
   const assets=StepUpAssets.createAssets();
   let borbAssets=StepUpAssets.createAssets();
@@ -27,13 +83,14 @@
     try{const p=copy(pattern);fn(p);const checked=valid(p);const boundary=preview.revise(checked);pattern=checked;revision++;render(focus);say(message+(preview.state==='playing'?(boundary?' Applies at the next loop boundary.':' Applies at the next unscheduled step; existing tails continue.') :''));return true;}
     catch(error){render(focus);say(`Not changed: ${error.message}`);return false;}
   }
-  function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
+  function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);generated.clear();page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
   function ask(message){return revision===0||window.confirm(message);}
   function appendTrack(){if(pattern.tracks.length>=LIMITS.tracks)return;const i=pattern.tracks.length;let n=1;while(pattern.tracks.some(t=>t.id===`t${n}`))n++;if(mutate(p=>p.tracks.push(track(i,`t${n}`)),'Track added.')){selected=i;render(`track-${i}`);}}
   function chooseTrack(i){selected=i;render(`track-${i}`);say(`Editing ${current().name}.`);}
   function toggle(i,s){const t=pattern.tracks[i],tick=s*120,events=t.events.filter(e=>e.tick>=tick&&e.tick<tick+120);const focus=`step-${i}-${s}`;
     if(events.length&&(events.length>1||events[0].tick!==tick)&&!window.confirm(`Remove all ${events.length} events in step ${s+1} of ${t.name}?`))return;
     selected=i;
+    generated.get(t.id)?.delete(tick);
     mutate(p=>{const tr=p.tracks[i];if(events.length)tr.events=tr.events.filter(e=>e.tick<tick||e.tick>=tick+120);else tr.events.push({tick,velocity:100,...(tr.type==='midi'?{note:noteChoices.get(tr.id)??60,gateTicks:60}:{})});},`${t.name}: step ${s+1} ${events.length?'cleared':'added'}.`,focus);
   }
   function matrix(){const table=$('matrix');
@@ -96,23 +153,16 @@
     if(preview.state!=='stopped'||loading)return;
     const hasPads=pattern.tracks.some(t=>t.sample?.source==='soundborb');
     if(!pattern.tracks.some(t=>t.type==='sample')){
-      if(ask('Replace the current pattern with the example?'))replace(example(),'Example loaded. Press Play to preview MIDI notes.');
+      if(revision===demoRevision||ask('Replace the current pattern with the example?')){
+        replace(example(),'Example loaded. Press Play to preview MIDI notes.');
+        demoRevision=revision;
+      }
       return;
     }
-    // Assign rhythms in kit order, even when the first few pads are empty.
-    // Keep existing hits (including off-grid hits) and leave MIDI rows alone.
-    mutate(p=>{
-      const kit=p.tracks.filter(t=>hasPads?t.sample?.source==='soundborb':t.type==='sample');
-      kit.forEach((t,i)=>{
-        const rhythm=beats[i%beats.length];
-        const used=new Set(t.events.map(e=>Math.floor(e.tick/p.stepTicks)));
-        for(let step=0;step*p.stepTicks<p.lengthTicks;step++){
-          if(!used.has(step)&&rhythm.includes(step%16))t.events.push({tick:step*p.stepTicks,velocity:100});
-        }
-      });
-    },'Example applied to your samples. Press Play to listen.');
+    const next=new Map();
+    if(mutate(p=>rollSamples(p,hasPads,next),'Example applied to your samples. Press Play to listen.'))generated=next;
   });
-  $('clear').addEventListener('click',()=>{if(preview.state!=='stopped'||loading)return;if(ask('Clear every step in this pattern? Track settings will be retained.'))mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.');});
+  $('clear').addEventListener('click',()=>{if(preview.state!=='stopped'||loading)return;if(ask('Clear every step in this pattern? Track settings will be retained.')&&mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.'))generated.clear();});
   $('open').addEventListener('click',()=> $('file').click());
   $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision||preview.state!=='stopped'||loading)throw Error('Pattern or transport changed while the file was opening; stop and try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});
   $('save').addEventListener('click',()=>{try{const p=valid(pattern),blob=new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='SU-1-pattern.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);say('Pattern download requested. Sample references only; audio is not included.');}catch(error){say(`Could not save pattern: ${error.message}`);}});
@@ -192,7 +242,7 @@
       if(file&&file.size>LIMITS.bytes)throw Error('Bank exceeds 1 MiB.');
       const result=await StepUpBorb.prepare({text:file?await file.text():undefined,pattern,profile:$('bankProfile').value,decode:b=>preview.decode(b),localBytes:assets.memory});
       pattern=result.pattern;borbAssets=result.store;
-      if(file){selected=page=0;noteChoices.clear();revision++;}
+      if(file){generated.clear();selected=page=0;noteChoices.clear();revision++;}
       say('SoundBorb ready: '+result.count+' occupied slots / tracks. Original recordings unchanged.');
     }catch(error){$('bankTools').open=true;say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
     finally{loading=false;render();document.dispatchEvent(new Event('mms-edit'));}

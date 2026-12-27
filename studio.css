@@ -39,7 +39,13 @@
 #mms dialog label {display:block;font:700 11px Arial,sans-serif;text-transform:uppercase;margin:18px 0 10px}
 #mms input:not([hidden]) {display:block;width:100%;padding:8px;margin-top:6px;color:#202722;background:#e1e2d7;border:2px solid #20221e;font:16px Arial,sans-serif}
 #mms .files button {flex:1}
-#mms .recent button {display:block;white-space:normal;overflow-wrap:anywhere;width:100%;margin-top:7px}
+#mms .storage,#mms .recent>div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:8px}
+#mms .storage label {margin:6px 0 0}
+#mms .storage select {display:block;margin-top:6px;width:100%;height:42px;padding:4px;color:#202722;background:#e1e2d7;border:2px solid #20221e;font:16px Arial,sans-serif;text-transform:none}
+#mms [data-delete] {background:transparent;color:#ffbaa5;border-color:#c08270;box-shadow:none}
+#mms .recent>div {align-items:stretch}
+#mms .recent button:first-child {display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;text-transform:none;font-size:14px}
+#mms .recent small {display:block;margin-top:3px;font:12px Arial,sans-serif}
 #mms dialog button{min-height:42px}
 @media(max-width:1350px){.nameplate:has(#mms) :is(.product-spec,.model-number){display:none}}
 @media(max-width:1120px){
@@ -92,7 +98,6 @@
   .mms-guide,.mms-guide[data-instrument=su]{
     flex-direction:column;align-items:stretch;gap:5px;padding:9px 12px;
   }
-  .mms-guide[data-instrument=su] span{min-height:2.7em}
   .mms-guide button{min-height:44px}
 }
 

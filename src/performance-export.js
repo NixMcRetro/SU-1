@@ -7,11 +7,11 @@ const enc=new TextEncoder();
 const be=(v,n)=>Array.from({length:n},(_,i)=>(v>>>((n-i-1)*8))&255);
 function vlq(n){if(!Number.isInteger(n)||n<0||n>0xfffffff)throw Error('Invalid MIDI delta.');const a=[n&127];while((n=Math.floor(n/128))>0)a.unshift((n&127)|128);return a;}
 function chunk(name,bytes){return [...enc.encode(name),...be(bytes.length,4),...bytes];}
-function midi(p,notes,us,tail){
+function midi(p,notes,us,tail,expression){
   const events=[],add=(tick,order,...bytes)=>events.push({tick,order,bytes});
   add(0,0,255,81,3,...be(us,3));add(0,0,255,88,4,4,2,24,8);
   for(const c of new Set(notes.map(n=>n.channel))){
-    for(const [cc,val] of [[0,0],[32,0],[7,127],[10,64],[11,127],[91,0],[93,0]])add(0,1,0xb0|c,cc,val);
+    for(const [cc,val] of [[0,0],[32,0],[7,127],[10,64],[11,expression],[91,0],[93,0]])add(0,1,0xb0|c,cc,val);
     add(0,1,0xc0|c,0);
   }
   for(const n of notes){add(n.start,3,0x90|n.channel,n.key,n.velocity);add(n.end,2,0x80|n.channel,n.key,0);}
@@ -37,7 +37,7 @@ function mixedBuffer(b,gain,pan){
   }
   return {sampleRate:b.sampleRate,length:b.length,duration:b.length/b.sampleRate,numberOfChannels:2,getChannelData:c=>out[c]};
 }
-function exportPerformance(input,resolve,master=.5,{livePads=false}={}){
+function exportPerformance(input,resolve,master=.5,{livePads=false,separateLevel=false}={}){
   if(!Number.isFinite(master)||master<=0||master>1)throw Error('Set a non-zero master volume before exporting.');
   const p=importPattern(JSON.stringify(input)),solo=p.tracks.some(t=>t.solo);
   const audible=t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length>0;
@@ -59,6 +59,11 @@ function exportPerformance(input,resolve,master=.5,{livePads=false}={}){
     const t=p.tracks.find(t=>t.type==='sample'&&audible(t)&&JSON.stringify(t.sample)===JSON.stringify(ref));
     return assets.get(t?.id);
   }));
+  // In the studio, live keys share this bank with the backing. Put the
+  // overlap allowance and master level on the MIDI channels alone. The
+  // SoundFont expression controller has a quadratic amplitude response.
+  const mix=plan.mixScale*master;
+  const expression=separateLevel?Math.max(1,Math.round(127*Math.sqrt(mix))):127;
   const us=Math.round(60000000/p.tempo),secondsPerTick=us/(p.ppqn*1e6);
   // Keep the note held beyond the natural sample end to accommodate ordinary
   // scheduler jitter. Extra channels prevent EK-1 same-key replacement.
@@ -67,7 +72,7 @@ function exportPerformance(input,resolve,master=.5,{livePads=false}={}){
     const a=assets.get(t.id);
     if(!a){kit.tracks[slot]={id:t.id,name:t.name,type:'midi',channel:1,program:0,gain:0,pan:0,mute:true,solo:false,events:[]};continue;}
     const b=a.buffer,key=60+slot,id='performance-slot-'+(slot+1);
-    const baseGain=(a.peak>0?Math.min(4,.45/a.peak):0)*t.gain*plan.mixScale*master;
+    const baseGain=(a.peak>0?Math.min(4,.45/a.peak):0)*t.gain*(separateLevel?1:mix);
     buffers.set(id,{buffer:mixedBuffer(b,baseGain,t.pan)});
     kit.tracks[slot]={...t,sample:{source:'local',id}};
     if(!audible(t))continue;
@@ -82,8 +87,8 @@ function exportPerformance(input,resolve,master=.5,{livePads=false}={}){
     mapping.push({slot:slot+1,key,track:t.name,source:{...t.sample},duration:b.length/b.sampleRate,channels:[...used].map(c=>c+1),gain:t.gain,pan:t.pan});
   }
   const sf=StepUpSoundFont.exportSoundFont(kit,ref=>buffers.get(ref.id));
-  const mid=midi(p,notes,us,guard);
-  const info=['StepUp SU-1 - Matching Performance','Load SU-1-performance.sf2 and SU-1-performance.mid together in EK-1, using Original instruments and original tempo.','One pattern cycle plus full final sample tails; MIDI loop repeats the entire extended file, not the original grid.','Sample-only performance. MIDI velocities retained; synthesiser velocity response, effects, output trim, envelopes and scheduling may differ.','Mixer gain, pan, master, preview peak scaling and edge fades baked into stereo PCM; do not apply these again.','Bank 0 / program 0. Overlapping hits may use extra melodic channels; no channel 10.','Original sample files and JSON unchanged. PCM is 16-bit.','Tempo: '+p.tempo+' BPM; swing: '+p.swing+'; master: '+master+'; mix scale: '+plan.mixScale,'','Slot mapping:',...mapping.map(m=>JSON.stringify(m))].join('\n')+'\n';
+  const mid=midi(p,notes,us,guard,expression);
+  const info=['StepUp SU-1 - Matching Performance','Load SU-1-performance.sf2 and SU-1-performance.mid together in EK-1, using Original instruments and original tempo.','One pattern cycle plus full final sample tails; MIDI loop repeats the entire extended file, not the original grid.','Sample-only performance. MIDI velocities retained; synthesiser velocity response, effects, output trim, envelopes and scheduling may differ.',separateLevel?'Master and preview scaling applied via MIDI expression.':'Mixer gain, pan, master, preview peak scaling and edge fades baked into stereo PCM; do not apply these again.','Bank 0 / program 0. Overlapping hits may use extra melodic channels; no channel 10.','Original sample files and JSON unchanged. PCM is 16-bit.','Tempo: '+p.tempo+' BPM; swing: '+p.swing+'; master: '+master+'; mix scale: '+plan.mixScale,'','Slot mapping:',...mapping.map(m=>JSON.stringify(m))].join('\n')+'\n';
   return {midi:mid,soundfont:sf.bytes,mapping,notes,info,scale:sf.scale};
 }
 // Standard uncompressed ZIP (CRC-32, local headers, central directory, EOCD).
