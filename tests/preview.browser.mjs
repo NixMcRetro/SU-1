@@ -14,7 +14,12 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   const time=await page.evaluate(()=>StepUpDiagnostics.time);await page.waitForFunction(t=>StepUpDiagnostics.time>t+.1,time);
   assert.equal(await page.locator('.step.playhead').count(),12);assert(await page.locator('#tempo').isEnabled());assert(await page.locator('.step').first().isEnabled());assert(await page.locator('#openBank').isDisabled());
   const editClock=await page.evaluate(()=>StepUpDiagnostics.elapsed);const hit=page.locator('.step').first();const was=await hit.getAttribute('aria-pressed');await hit.click();assert.notEqual(await hit.getAttribute('aria-pressed'),was);await page.waitForFunction(t=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.elapsed>t+.1&&!StepUpDiagnostics.pendingEdit,editClock);
+  await page.locator('#tempoSlider').fill('109');
+  await page.waitForFunction(()=>!StepUpDiagnostics.pendingEdit&&StepUpDiagnostics.state==='playing');
+  assert.equal(await page.locator('#tempo').inputValue(),'109');
+  assert.equal(await page.locator('#lcdBpm').innerText(),'109');
   await page.locator('#tempo').fill('150');await page.locator('#tempo').dispatchEvent('change');await page.waitForFunction(()=>!StepUpDiagnostics.pendingEdit&&StepUpDiagnostics.state==='playing');assert.equal(await page.locator('#lcdBpm').textContent(),'150');
+  assert.equal(await page.locator('#tempoSlider').inputValue(),'150');
   await page.screenshot({path:`artifacts/su1-${name}-${width}-playing.png`,fullPage:true});
   await page.locator('#pause').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='paused');await page.waitForFunction(()=>StepUpDiagnostics.rms()<.00001);assert(await page.locator('#tempo').isEnabled());assert(await page.locator('#openBank').isDisabled());
   await page.locator('#play').click();await page.waitForFunction(()=>StepUpDiagnostics.state==='playing'&&StepUpDiagnostics.rms()>.0001);
