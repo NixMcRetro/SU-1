@@ -215,7 +215,7 @@
     if(target&&(target.revision!==revision||target.selected!==selected||target.id!==t.id)){say('Track changed while the picker was open. Select the intended track and try again.');return;}
     const converting=sourceOf(t)!=='local';
     if(converting&&!confirmSource(t,'local')){say('Audio attachment cancelled. Existing track retained.');return;}
-    loading=true;render();say('Reading local audio…');
+    loading=true;render();say('Reading local audio...');
     try{
       if(f.size===0||f.size>StepUpAssets.MAX_FILE)throw Error('Choose an audio file of at most 16 MiB.');
       const bytes=await f.arrayBuffer();
@@ -237,7 +237,7 @@
     if(loading||preview.state!=='stopped')return;
     const target=bankTarget;bankTarget=null;if(file&&target!==null&&target!==revision){say('Pattern changed while the bank picker was open. Try again.');return;}
     if(file&&!ask('Open this SoundBorb bank? This replaces all 12 tracks and clears their events, retaining tempo, length and swing. Save the current pattern first if needed.'))return;
-    loading=true;render();say('Loading approved SoundBorb audio…');
+    loading=true;render();say('Loading approved SoundBorb audio...');
     try{
       if(file&&file.size>LIMITS.bytes)throw Error('Bank exceeds 1 MiB.');
       const result=await StepUpBorb.prepare({text:file?await file.text():undefined,pattern,profile:$('bankProfile').value,decode:b=>preview.decode(b),localBytes:assets.memory});

@@ -55,7 +55,7 @@
     pat.tempo=96+Math.floor(Math.random()*25);
     pat.lengthTicks=32*pat.stepTicks;
     const lead=(kit[0].name||kit[0].title).replace(/^#\d+\s*(?:- )?/, '');
-    p.name=lead+' Jam · '+p.id.slice(0,5).toUpperCase();
+    p.name=lead+' Jam '+p.id.slice(0,5).toUpperCase();
     pat.tracks.forEach((track,i)=>{
       const clip=kit[i];
       track.name=(clip.name||clip.title).slice(0,80);
@@ -146,14 +146,14 @@
         <div class="title"><strong>McRetro Music Studio</strong><button type="button" class="close">Close</button></div>
         <p>Pick your birds. Build your beat. Play your tune.</p>
         <div class="session"><span></span><button type="button">Try a Bird Jam</button></div>
-        <label class="jam-life">Keep new jams<select data-jam-expiry></select></label>
-        <label>Project name<input maxlength="60"></label>
-        <div class="files"><button data-save>Export project</button><button data-open>Open project</button></div>
+        <label class="jam-life">Keep New Jams<select data-jam-expiry></select></label>
+        <label>Project Name<input maxlength="60"></label>
+        <div class="files"><button data-save>Export Project</button><button data-open>Open Project</button></div>
         <input hidden type="file" accept=".json">
         <div class="storage">
-          <label>Auto-delete after last edit
+          <label>Auto-Delete After Last Edit
             <select data-expiry>
-              <option value="0">Keep indefinitely</option>
+              <option value="0">Keep Indefinitely</option>
               <option value="7">7 days</option>
               <option value="30">30 days</option>
               <option value="90">90 days</option>
@@ -176,12 +176,14 @@
     const extras=document.createElement('div');
     extras.className='extras';
     guide.append(extras);
-    step.textContent={sb:'1 · Choose sounds',su:'2 · Build a beat',ek:'3 · Play along'}[key];
+    step.textContent={sb:'1. Choose Sounds',su:'2. Build a Beat',ek:'3. Play Along'}[key];
     if(key==='su'){
       const tools=document.getElementById('bankTools');
       tools.open=false;
-      tools.before(guide);
-    } else plate.after(guide);
+      tools.classList.add('utility-panel');
+      document.querySelector('.utilities').prepend(tools);
+    }
+    plate.after(guide);
     function guideProject(){
       const {pads,hits,issue,ready}=beatInfo(p);
       const kit=pads+(pads===1?' pad':' pads');
@@ -189,19 +191,19 @@
       if(key==='sb'){
         message=pads?'Tap a pad to hear it. Pick a library sound and press Set to replace it.':
           'Select an empty pad, choose a library sound and press Set.';
-        if(pads){action='Send '+kit+' to SU-1 →';target='su';}
+        if(pads){action='Send '+pads+(pads===1?' Pad':' Pads')+' to SU-1 →';target='su';}
       } else if(!pads){
         message=key==='su'?'Each SB-1 pad becomes a row here.':'Bring in pads from SB-1 or a beat from SU-1.';
-        action='Choose sounds in SB-1';target='sb';
+        action='Choose Sounds in SB-1';target='sb';
       } else if(key==='su'){
-        message=issue || (ready ? kit+' · '+hits+(hits===1?' hit':' hits')+'. Press Play to listen.':
+        message=issue || (ready ? kit+', '+hits+(hits===1?' hit':' hits')+'. Press Play to listen.':
           kit+' loaded. Press Example or tap squares, then Play.');
-        action='Send beat to EK-1 →';
+        action='Send Beat to EK-1 →';
         if(ready)target='ek';
       } else {
-        message=ready?'Press Play beat, then play the keys. Use Bird keys for your pads on C4–B4.':
-          (issue || 'Press Bird keys to play your pads on C4–B4.');
-        if(!ready){action=issue?'Edit beat in SU-1':'Build a beat in SU-1';target='su';}
+        message=ready?'Press Play Beat, then play the keys. Use Bird Keys for your pads on C4 to B4.':
+          (issue || 'Press Bird Keys to play your pads on C4 to B4.');
+        if(!ready){action=issue?'Edit Beat in SU-1':'Build a Beat in SU-1';target='su';}
       }
       hint.textContent=message;
       guide.dataset.next=target;
@@ -259,9 +261,9 @@
     function describe() {
       guideProject();
       const pat=p.pattern;
-      find('.memory').title='MMS-1 · '+p.name;
+      find('.memory').title='MMS-1 / '+p.name;
       find('.session span').textContent=p.name+'\n'+slots(pat).filter(Boolean).length+' sounds'+
-        (pat?' · '+pat.tempo+' BPM · '+pat.lengthTicks/pat.stepTicks+' steps':'');
+        (pat?', '+pat.tempo+' BPM, '+pat.lengthTicks/pat.stepTicks+' steps':'');
     }
     function snapshot() {
       p.name=name.value.trim().slice(0,60)||'My Bird Jam';
@@ -282,7 +284,7 @@
           const here=new URL(location.href);here.searchParams.set('mms',p.id);history.replaceState(null,'',here);
         }
         previous=data;
-        if(p.pattern?.tracks.some(t=>t.sample?.source==='local')) status('Saved locally · Reattach local samples after switching.');
+        if(p.pattern?.tracks.some(t=>t.sample?.source==='local')) status('Saved locally. Reattach local samples after switching.');
         else find('.message').textContent='Saved locally';
 
       });
@@ -328,7 +330,7 @@
       const timer=setTimeout(cancel,15000);
       dialog.addEventListener('close',cancel);
       jam.disabled=true;
-      jam.textContent='Choosing sounds…';
+      jam.textContent='Choosing sounds...';
       try {
         // SB-1 already has a validated library. Other instruments only need it on demand.
         const clips=adapter.catalogue ? adapter.catalogue() :
@@ -382,6 +384,9 @@
       const list=await listProjects(db);
       const id=new URLSearchParams(location.search).get('mms');
       for(const item of list.sort((a,b)=>b.updated-a.updated)) {
+        // Match only the old automatic suffix with this project's own ID.
+        const code=item.id.slice(0,5).toUpperCase();
+        if(item.name.endsWith(' Jam \u00b7 '+code))item.name=item.name.slice(0,-7)+code;
         if(item.id===id) {p=item;continue;}
         const row=document.createElement('div');
         const open=button('.recent',item.name,()=>go(key,item));
@@ -390,7 +395,7 @@
         open.append(date);
         const del=button('.recent','Delete',()=>deleteProject(item,row));
         del.dataset.delete='';
-        del.setAttribute('aria-label','Delete '+item.name+' · '+date.textContent);
+        del.setAttribute('aria-label','Delete '+item.name+', '+date.textContent);
         row.append(open,del);
         find('.recent').append(row);
       }
@@ -401,9 +406,9 @@
         remove.hidden=false;
         remove.setAttribute('aria-label','Delete current project');
         describe();
-        status('Opening project…');
+        status('Opening project...');
         const message=await adapter.load(p,(label,fn)=>{
-          const b=button(extras,label.startsWith('Bird')?'Bird keys':'► Play beat',fn);
+          const b=button(extras,label.startsWith('Bird')?'Bird Keys':'► Play Beat',fn);
           b.title=label;
           b.setAttribute('aria-label',label);
           return b;
@@ -413,7 +418,7 @@
       previous=snapshot();
       ready=true;
     } catch(e) {
-      if(!db) {ready=true;status('Storage unavailable. Use Export project.');}
+      if(!db) {ready=true;status('Storage unavailable. Use Export Project.');}
       else {
         status('Cannot open project. '+e.message);
         const reset=document.createElement('a');
