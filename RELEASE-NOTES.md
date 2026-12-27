@@ -1,7 +1,7 @@
-# StepUp SU-1 v0.15.2
+# StepUp SU-1 v0.16.0
 
-This update aligns the release documentation with the published version. All three studio instruments now show the next step below the nameplate. The footers share the same layout and links. Find **Bank Files** below the hosted sequencer with **Quick Start**. The offline edition keeps bank controls on its main panel.
+Use the new **Tempo** slider to change speed while the beat plays, or type an exact value from 30 to 300 BPM. On the mobile studio page, the slider sits just above **Play**.
 
-New Bird Jam names use a space before the short project ID. The original recording IDs and sounds are unchanged. Older automatic labels can follow reviewed names without replacing your custom track names.
+The example keeps your tempo. Your project also remembers the speed when you change pads in SB-1 or adjust the backing in EK-1.
 
-Extract the complete ZIP and open index.html to play offline. Use mcretro.net to move between the three instruments automatically.
+Open the studio on [McRetro.net](https://mcretro.net/projects/su-1/) to share a project between instruments. For standalone use, extract the complete ZIP and open index.html.

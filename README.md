@@ -12,13 +12,15 @@ On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a
 2. **SU-1 Beats**. Each pad is now a track. Press **Example** to add a beat to your pads, or tap squares yourself. Press **Play**. Press **Example** again to shuffle the generated hits. Your sounds and hand-placed hits stay in place. Reopening a project keeps its saved hits. Without samples, it loads a MIDI demo. Choose **Send Beat to EK-1** when the pattern is ready. On phones, scroll below the matrix for track and timing controls.
 3. **EK-1 Keyboard**. Press **Play Beat** and play a lead voice. **Bird Keys** puts occupied pads on C4 to B4. Use **Stop Beat** to stop the backing.
 
+Drag **Tempo** or type a value from 30 to 300 BPM. On a phone, the slider sits above **Play**. The project keeps the same tempo when you swap sounds in SB-1 or play the beat in EK-1.
+
 **Projects** shows saved sessions in this browser. Choose **Delete** to remove a session, or set it to expire 7, 30 or 90 days after its last edit. Expired sessions disappear the next time you open a studio instrument. The default is **Keep Indefinitely**. Export a project to move it to another browser or keep a backup. Opening a file creates a copy. Links alone cannot transfer your work. Clearing site storage deletes local sessions.
 
 The studio needs all three project paths on the same origin. Standalone downloads retain their own controls and file formats. The automatic backing uses SoundBorb samples and the SU-1 performance format, including final sample tails. Keep external audio, MIDI and SoundFonts separately. Local samples require reattachment. See [the project format and test guide](MMS-1.md).
 
 ## Play and Make a Pattern
 
-Download [v0.15.2](https://github.com/NixMcRetro/SU-1/releases/tag/v0.15.2). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+Download [v0.16.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.16.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
 Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. SU-1 uses triangle-wave MIDI tones rather than General MIDI instruments.
 
@@ -40,7 +42,7 @@ SU-1 supports up to 32 scheduled or active voices and 512 audible events per pat
 
 Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`).
 
-In the [v0.15.2 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.15.2), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.15.2/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.15.2/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
+In the [v0.16.0 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.16.0), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.16.0/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.16.0/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
 
 See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 

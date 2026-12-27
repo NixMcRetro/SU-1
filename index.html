@@ -16,7 +16,17 @@
  <div class="faceplate">
   <section class="control-deck" aria-label="Pattern controls">
    <div class="display" aria-label="Pattern display"><div class="display-top"><span>SEQUENCE</span><span id="lcdMode">STOP</span></div><div class="display-main"><div><span id="lcdBpm">120</span><small>BPM</small></div><div class="lcd-side"><span id="lcdSteps">16 STEPS</span><span id="lcdTrack">TRACK 01</span></div></div><div class="display-footer"><span id="lcdEvents">000 EVENTS</span><span>4/4, 1/16</span></div></div>
-   <div class="control-group"><h2>TIMING</h2><div class="timing"><label for="tempo">TEMPO <input id="tempo" type="number" min="30" max="300" step="any" value="120"></label><label for="swing">SWING <output id="swingValue" for="swing">0%</output><input id="swing" type="range" min="0" max="50" step="0.1" value="0"></label></div><label class="length" for="length">PATTERN LENGTH <input id="length" type="number" min="1" max="64" step="1" value="16"> <span>STEPS</span></label></div>
+   <div class="control-group timing-panel"><h2>TIMING</h2>
+   <div class="timing tempo-row">
+    <label for="tempoSlider">TEMPO</label>
+    <input id="tempoSlider" type="range" min="30" max="300" step="1" value="120" aria-label="Tempo in beats per minute">
+    <input id="tempo" type="number" min="30" max="300" step="any" value="120" aria-label="Exact tempo in beats per minute">
+   </div>
+   <div class="timing">
+    <label for="swing">SWING</label>
+    <input id="swing" type="range" min="0" max="50" step="0.1" value="0">
+    <output id="swingValue" for="swing">0%</output>
+   </div><label class="length" for="length">PATTERN LENGTH <input id="length" type="number" min="1" max="64" step="1" value="16"> <span>STEPS</span></label></div>
    <div class="control-group memory"><h2>PATTERN MEMORY</h2><div class="buttons"><button id="example" type="button">EXAMPLE</button><button id="clear" type="button">CLEAR STEPS</button><button id="open" type="button">OPEN PATTERN</button><button id="save" type="button">SAVE PATTERN</button><button id="exportMidi" type="button">EXPORT MIDI</button><button id="exportSoundFont" type="button">EXPORT SOUNDFONT</button><button id="exportPerformance" type="button">EXPORT PERFORMANCE</button></div><input id="file" type="file" accept=".json,application/json" hidden></div>
    <div class="control-group bank-controls">
     <details id="bankTools" open>

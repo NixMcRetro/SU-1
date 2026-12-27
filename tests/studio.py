@@ -74,8 +74,15 @@ def run(browser, base, width):
     page.click('#bankTools summary')
     expect(page.locator('#openBank')).to_be_visible()
     page.click('#bankTools summary')
-    page.fill('#tempo', '116')
+    page.fill('#tempo', '133.5')
     page.locator('#tempo').blur()
+    expect(page.locator('#lcdBpm')).to_have_text('133.5')
+    if width < 500:
+        assert page.locator('#tempoSlider').bounding_box()['y'] < page.locator('#play').bounding_box()['y']
+    page.locator('#tempoSlider').fill('137')
+    page.locator('#tempoSlider').press('ArrowUp')
+    expect(page.locator('#tempo')).to_have_value('138')
+    expect(page.locator('#lcdBpm')).to_have_text('138')
     if width < 500:
         assert page.locator('#matrix').bounding_box()['y'] < 550
     page.locator('.mms-guide button').click()
@@ -84,11 +91,21 @@ def run(browser, base, width):
     assert page.locator('#keys').bounding_box()['y'] < 700
     expect(page.locator('#volume')).to_have_value('100')
     expect(page.locator('#backingVolume')).to_have_value('100')
+    expect(page.locator('#tempoValue')).to_have_text('138 BPM')
+    page.locator('#tempo').fill('30')
     page.locator('#volume').evaluate("e=>{e.value=61;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     click('Play / Stop')
     expect(page.locator('.mms-guide .extras button').first).to_contain_text('Stop Beat')
     expect(status).to_contain_text('Playing backing')
     page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===24 && EK1.outputPeak()>0.00001")
+    page.wait_for_function("Math.abs(EK1.state.effectiveBpm-30)<.01")
+    page.locator('#tempo').fill('300')
+    page.wait_for_function("Math.abs(EK1.state.effectiveBpm-300)<.01")
+    page.locator('#tempo').fill('116')
+    click('Play / Stop')
+    expect(page.locator('#tempoValue')).to_have_text('116 BPM')
+    click('Play / Stop')
+    page.wait_for_function("EK1.state.transport==='midi' && Math.abs(EK1.state.effectiveBpm-116)<.01")
     click('Bird Keyboard')
     assert page.evaluate("EK1.state.engine==='soundfont' && EK1.state.transport==='midi'")
     page.locator('#backingVolume').evaluate("e=>{e.value=0;e.dispatchEvent(new Event('input',{bubbles:true}))}")
@@ -98,6 +115,7 @@ def run(browser, base, width):
     page.wait_for_function("EK1.outputPeak()>0.00001",timeout=2000)
     page.keyboard.up('z')
     click('Choose Sounds')
+    expect(page.locator('#mms .session span')).to_contain_text('116 BPM')
     pad = page.locator('#sb-pads .sb-pad').first
     number = '002' if pad.get_attribute('data-clip-id') == 'beep-boop-001' else '001'
     sample = 'beep-boop-' + number
@@ -110,6 +128,7 @@ def run(browser, base, width):
     expect(page.locator('#mms:not([inert])')).to_be_visible()
     label = 'Triple Chirp' if number == '001' else 'Double Chirp'
     expect(page.locator('#trackName')).to_have_value(f'#{number} {label}')
+    expect(page.locator('#tempoSlider')).to_have_value('116')
     expect(page.locator('#tempo')).to_have_value('116')
     assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 12
     click('Edit Sounds')
@@ -127,6 +146,7 @@ def run(browser, base, width):
         click('Export Project')
     path = download.value.path()
     project = json.loads(path.read_text())
+    assert project['pattern']['tempo']==116
     assert len(project['pattern']['tracks'][0]['events']) == 4
     original = page.url
     page.locator('#mms input[type=file]').set_input_files(path)
@@ -208,6 +228,17 @@ def run(browser, base, width):
     page.select_option('#sb-target', '11')
     page.click('#sb-assign')
     expect(page.locator('#sb-target')).to_have_value('8')
+    # Starting at the keyboard works before a kit or pattern exists.
+    page.goto(base+'/projects/ek-1/')
+    expect(page.locator('#mms:not([inert])')).to_be_visible()
+    expect(page.locator('#tempoValue')).to_have_text('120 BPM')
+    page.locator('#tempo').fill('207')
+    click('Edit Beat')
+    expect(page.locator('#tempo')).to_have_value('207')
+    expect(page.locator('.step[aria-pressed=true]')).to_have_count(0)
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.click('#example')
+    expect(page.locator('#tempoSlider')).to_have_value('207')
     for directory in (su, ek):
         page.goto(base+'/'+directory.name+'/index.html')
         assert not page.locator('#mms').count()
