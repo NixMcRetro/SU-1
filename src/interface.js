@@ -12,6 +12,7 @@
   let variation=0, demoRevision=-1;
   function example(){
     const p=blank();
+    p.tempo=pattern.tempo;
     const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];
     variation=(variation+1+Math.floor(Math.random()*15))%16;
     names.forEach((name,i)=>{
@@ -78,9 +79,9 @@
   const fmtPan=n=>n===0?'C':`${Math.round(Math.abs(n)*1000)/10}% ${n<0?'L':'R'}`;
   function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
   function focusKey(key){if(key){const target=[...$('matrix').querySelectorAll('button')].find(b=>b.dataset.focus===key);target?.focus({preventScroll:true});}}
-  function mutate(fn,message,focus){
+  function mutate(fn,message,focus,refresh=render){
     if(preview.state==='starting'||loading)return false;
-    try{const p=copy(pattern);fn(p);const checked=valid(p);const boundary=preview.revise(checked);pattern=checked;revision++;render(focus);say(message+(preview.state==='playing'?(boundary?' Applies at the next loop boundary.':' Applies at the next unscheduled step; existing tails continue.') :''));return true;}
+    try{const p=copy(pattern);fn(p);const checked=valid(p);const boundary=preview.revise(checked);pattern=checked;revision++;refresh(focus);say(message+(preview.state==='playing'?(boundary?' Applies at the next loop boundary.':' Applies at the next unscheduled step; existing tails continue.') :''));return true;}
     catch(error){render(focus);say(`Not changed: ${error.message}`);return false;}
   }
   function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);generated.clear();page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
@@ -112,9 +113,19 @@
     if(t.type==='midi'){$('channel').value=t.channel;$('program').value=t.program;$('note').value=noteChoices.get(t.id)??60;}else{$('sampleId').value=t.sample.id;$('profileField').hidden=t.sample.source!=='soundborb';$('profile').value=t.sample.profile||'original';if(t.sample.source==='soundborb'){const a=resolveAudio(t.sample);$('sampleStatus').textContent=a?a.name+', '+t.sample.profile+', '+a.duration.toFixed(2)+' s, attached':'SoundBorb audio not loaded. Press RELOAD BORB AUDIO.';}if(t.sample.source==='local'){const a=assets.resolve(t.sample);$('sampleStatus').textContent=a?`${a.name}, ${a.duration.toFixed(2)} s, attached`:'No matching audio attached.';$('unloadSample').disabled=!a;}}
     $('gain').value=t.gain*100;$('gainValue').textContent=`${Math.round(t.gain*1000)/10}%`;$('pan').value=t.pan*100;$('panValue').textContent=fmtPan(t.pan);$('mute').setAttribute('aria-pressed',String(t.mute));$('solo').setAttribute('aria-pressed',String(t.solo));
   }
-  function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));$('tempo').value=pattern.tempo;$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}-${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
+  // Moving the slider should not repaint all 192 step buttons.
+  function renderTempo(){
+    $('tempo').value=pattern.tempo;
+    $('tempoSlider').value=pattern.tempo;
+    $('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);
+  }
+  function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));renderTempo();$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}-${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
   function bindNumber(id,fn,message){$(id).addEventListener('change',e=>{const value=e.target.valueAsNumber;mutate(p=>fn(p,value),message);});}
   const editTrack=(fn,message)=>mutate(p=>fn(p.tracks[selected]),message);
+  $('tempoSlider').addEventListener('input',e=>{
+    const value=e.target.valueAsNumber;
+    if(value!==pattern.tempo)mutate(p=>p.tempo=value,'Tempo updated.',null,renderTempo);
+  });
   bindNumber('tempo',(p,n)=>p.tempo=n,'Tempo updated.');bindNumber('length',(p,n)=>p.lengthTicks=n*120,'Pattern length updated.');
   $('swing').addEventListener('input',e=>$('swingValue').textContent=`${e.target.value}%`);$('swing').addEventListener('change',e=>mutate(p=>p.swing=Number(e.target.value)/100,'Swing updated.'));
   $('trackName').addEventListener('change',e=>editTrack(t=>t.name=e.target.value,'Track name updated.'));
@@ -198,7 +209,7 @@
     const locked=preview.state!=='stopped'||loading,editLocked=loading||preview.state==='starting';
     $('exportSoundFont').disabled=locked;$('exportPerformance').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
     for(const id of ['example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
-    for(const id of ['tempo','swing','length'])$(id).disabled=editLocked;
+    for(const id of ['tempo','tempoSlider','swing','length'])$(id).disabled=editLocked;
     if(locked)for(const id of ['type','sampleId','profile','loadSample','unloadSample'])$(id).disabled=true;
     if(editLocked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
