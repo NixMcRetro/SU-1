@@ -9,10 +9,10 @@ A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a fresh beat with 12 randomly selected sounds. Each jam is saved as a separate project. Switch instruments with the keys in the nameplate.
 
 1. **SB-1 Sounds**. Tap a pad to hear it. Pick a library recording and press **Set** to swap it. Choose **Send 12 Pads to SU-1** (the count follows your kit). For listening and queues, visit [SoundBorb](https://mcretro.net/chirp/soundborb/).
-2. **SU-1 Beats**. Each pad is now a track. Press **Example** to add a beat to your pads, or tap squares yourself. Press **Play**. Press **Example** again to shuffle the generated hits. Your sounds and hand-placed hits stay in place. Reopening a project keeps its saved hits. Without samples, it loads a MIDI demo. Choose **Send Beat to EK-1** when the pattern is ready. On phones, scroll below the matrix for track and timing controls.
+2. **SU-1 Beats**. Each pad is now a track. Press **Example** to add a beat to your pads, or tap squares yourself. Press **Play**. Press **Example** again to shuffle the generated hits. Your sounds and hand-placed hits stay in place. You can shuffle generated hits again after reopening the project. Older projects keep unmarked hits in place. Without samples, it loads a MIDI demo. Choose **Send Beat to EK-1** when the pattern is ready. On phones, scroll below the matrix for track and timing controls.
 3. **EK-1 Keyboard**. Press **Play Beat** and play a lead voice. **Bird Keys** puts occupied pads on C4 to B4. Use **Stop Beat** to stop the backing.
 
-Drag **Tempo** or type a value from 30 to 300 BPM. On a phone, the slider sits above **Play**. The project keeps the same tempo when you swap sounds in SB-1 or play the beat in EK-1.
+Drag the **Tempo** slider from 30 to 300 BPM. With the slider selected, use the arrow keys to change the tempo by 1 BPM. On a phone, the slider sits above **Play**. The project keeps the same tempo when you swap sounds in SB-1 or play the beat in EK-1.
 
 **Projects** shows saved sessions in this browser. Choose **Delete** to remove a session, or set it to expire 7, 30 or 90 days after its last edit. Expired sessions disappear the next time you open a studio instrument. The default is **Keep Indefinitely**. Export a project to move it to another browser or keep a backup. Opening a file creates a copy. Links alone cannot transfer your work. Clearing site storage deletes local sessions.
 
@@ -22,7 +22,9 @@ The studio needs all three project paths on the same origin. Standalone download
 
 Download [v0.16.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.16.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
-Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. SU-1 uses triangle-wave MIDI tones rather than General MIDI instruments.
+Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. Shorten **Pattern Length** to silence the grey columns. Lengthen it again to bring those hits back, even after saving and reopening the pattern. **Clear Steps** clears the whole pattern, including grey columns.
+
+SU-1 uses triangle-wave MIDI tones rather than General MIDI instruments.
 
 ## Samples and SoundBorb
 
@@ -77,4 +79,4 @@ The interface automatically adapts to available browser width and height. On des
 
 ## Live Pattern Editing
 
-While playing or paused, edit individual steps, select tracks, adjust tempo, swing, track level, pan, mute, and solo. Playing edits take effect at the next unscheduled step; a length change waits for the next loop boundary. Already scheduled hits and natural tails continue with their original settings. Mixer changes affect subsequent hits, not sounding tails. Stop before replacing patterns, changing sample references, loading audio, or exporting SoundFont/performance files. Hidden tabs still pause playback. No external MIDI synchronisation is provided.
+While playing or paused, edit individual steps, select tracks, adjust tempo, swing, track level, pan, mute, and solo. Edits take effect at the next unscheduled step. Extending the pattern waits for the next loop boundary. Already scheduled hits and natural tails continue with their original settings. Mixer changes affect subsequent hits, not sounding tails. Stop before replacing patterns, changing sample references, loading audio, or exporting SoundFont/performance files. Hidden tabs still pause playback. No external MIDI synchronisation is provided.

@@ -1,29 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 (function(){
   'use strict';
-  const {importPattern,LIMITS,playbackTick}=globalThis.StepUpExchange;
+  const {importPattern,LIMITS,playbackTick,activePattern}=globalThis.StepUpExchange;
   const $=id=>document.getElementById(id);
   const copy=value=>JSON.parse(JSON.stringify(value));
   const valid=value=>importPattern(JSON.stringify(value));
   const pad=n=>String(n).padStart(2,'0');
   const track=(i,id=`t${i+1}`)=>({id,name:`Track ${pad(i+1)}`,type:'midi',channel:i+1,program:0,gain:.8,pan:0,mute:false,solo:false,events:[]});
   const blank=()=>valid({format:'stepup-pattern',version:1,ppqn:480,tempo:120,timeSignature:[4,4],lengthTicks:1920,stepTicks:120,swing:0,tracks:Array.from({length:12},(_,i)=>track(i))});
-  const beats=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[3,7,11,15],[0,6,10],[0,3,8,11],[2,6,10,14],[5,13]];
-  let variation=0, demoRevision=-1;
-  function example(){
-    const p=blank();
-    p.tempo=pattern.tempo;
-    const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];
-    variation=(variation+1+Math.floor(Math.random()*15))%16;
-    names.forEach((name,i)=>{
-      const t=p.tracks[i];
-      t.name=name;
-      // Keep the pulse and backbeat, vary the syncopation around them.
-      const offset=i<2?0:i===2?variation%2:variation;
-      t.events=beats[i].map(s=>({tick:((s+offset)%16)*120,velocity:100,note:36+i*5,gateTicks:60}));
-    });
-    return valid(p);
-  }
+  let demoRevision=-1;
   function shuffle(values){
     for(let i=values.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
@@ -31,40 +16,73 @@
     }
     return values;
   }
-  // Only the last roll in this session is replaceable. Imported hits and
-  // anything the player has edited are part of the pattern.
-  let generated=new Map();
-  function rollSamples(p,hasPads,next){
-    const kit=p.tracks.filter(t=>hasPads?t.sample?.source==='soundborb':t.type==='sample');
-    const occupied=new Set();
-    for(const t of kit){
-      t.events=t.events.filter(e=>!generated.get(t.id)?.has(e.tick));
-      for(const e of t.events)occupied.add(Math.floor(e.tick/p.stepTicks));
-      next.set(t.id,new Set());
-    }
-    const length=p.lengthTicks/p.stepTicks;
-    for(let start=0;start<length;start+=16){
-      const size=Math.min(length-start,16);
-      const free=Array.from({length:size},(_,i)=>i+start).filter(s=>!occupied.has(s));
-      const pulse=free.filter(s=>s%4===0);
-      const offbeat=shuffle(free.filter(s=>s%4!==0));
-      // One hit per available step at most. Leave rests, even with all twelve pads.
-      const count=Math.min(Math.ceil(free.length*.75),kit.length+4);
-      const steps=pulse.concat(offbeat).slice(0,count);
-      const rows=[kit[0],...shuffle(kit.slice(1))];
-      while(rows.length<steps.length)rows.push(kit[rows.length%Math.min(kit.length,3)]);
-      if(steps.length && !pulse.length)shuffle(rows);
-      // A random draw can match the previous roll, especially with one pad.
-      if(steps.length && steps.every((s,i)=>generated.get(rows[i].id)?.has(s*p.stepTicks))){
-        const spare=free.find(s=>!steps.includes(s));
-        if(spare!==undefined)steps[steps.length-1]=spare;
-        else if(kit.length>1)[rows[0],rows[1]]=[rows[1],rows[0]];
+  // Keep each part's density, but give every row a fresh rhythm in each bar.
+  function example(){
+    const p=blank();
+    p.lengthTicks=pattern.lengthTicks;
+    p.tempo=pattern.tempo;
+    p.swing=pattern.swing;
+    if(pattern.storedTicks)p.storedTicks=pattern.storedTicks;
+    const names=['Kick sketch','Snare sketch','Hat sketch','Percussion','Bass line','Chords','Lead','Accent'];
+    const density=[4,2,8,4,3,4,4,2];
+    p.tracks.forEach((t,i)=>{
+      const old=pattern.tracks[i]?.events||[];
+      t.events=old.filter(e=>e.tick>=p.lengthTicks);
+      if(!names[i])return;
+      t.name=names[i];
+      const previous=new Set(old.map(e=>e.tick));
+      for(let start=0;start<count();start+=16){
+        const size=Math.min(16,count()-start);
+        const hits=Math.max(1,Math.round(size*density[i]/16));
+        // Group the busier parts in pairs so they have more than two rhythms.
+        const groups=Math.min(hits,4);
+        for(let n=0;n<groups;n++){
+          const first=start+Math.floor(n*size/groups);
+          const end=start+Math.floor((n+1)*size/groups);
+          const slots=shuffle(Array.from({length:end-first},(_,j)=>(first+j)*p.stepTicks));
+          const amount=Math.floor((n+1)*hits/groups)-Math.floor(n*hits/groups);
+          const chosen=slots.slice(0,amount);
+          const fresh=slots.find(tick=>!previous.has(tick));
+          if(fresh!==undefined && chosen.every(tick=>previous.has(tick)))chosen[0]=fresh;
+          for(const tick of chosen)t.events.push({tick,velocity:100,note:36+i*5,gateTicks:60});
+        }
       }
-      steps.forEach((s,i)=>{
-        const t=rows[i],tick=s*p.stepTicks;
-        t.events.push({tick,velocity:s%4?82:106});
-        next.get(t.id).add(tick);
+    });
+    return valid(p);
+  }
+
+  function rollSamples(p,hasPads){
+    const kit=p.tracks.filter(t=>hasPads?t.sample?.source==='soundborb':t.type==='sample');
+    const occupied=new Set(),previous=new Map();
+    for(const t of kit){
+      // Only replace generated hits inside the active loop. Hand edits survive
+      // saving and reloading, and shortening the loop never erases the rest.
+      t.events=t.events.filter(e=>{
+        if(e.tick>=p.lengthTicks)return true;
+        const step=Math.floor(e.tick/p.stepTicks);
+        if(e.generated)previous.set(step,t);
+        else occupied.add(step);
+        return !e.generated;
       });
+    }
+    for(let start=0;start<count();start+=16){
+      const size=Math.min(count()-start,16);
+      const free=shuffle(Array.from({length:size},(_,i)=>i+start).filter(s=>!occupied.has(s)));
+      const capacity=kit.length===1 && free.length>1 ? free.length-1 : free.length;
+      const hits=Math.min(Math.ceil(free.length*.75),kit.length+4,capacity);
+      const rows=[];
+      while(rows.length<hits)rows.push(...shuffle([...kit]));
+      // Give every pad a turn, including the first pad. Swap a repeated cell
+      // with another hit or a rest when that moves both off their old cells.
+      for(let i=0;i<hits;i++){
+        if(previous.get(free[i])!==rows[i])continue;
+        const j=free.findIndex((s,k)=>previous.get(s)!==rows[i] && (k>=hits||rows[k]!==rows[i]));
+        if(j>=0)[free[i],free[j]]=[free[j],free[i]];
+      }
+      for(let i=0;i<hits;i++){
+        const s=free[i];
+        rows[i].events.push({tick:s*p.stepTicks,velocity:s%4?82:106,generated:true});
+      }
     }
   }
   let pattern=blank(),selected=0,page=0,revision=0,playingStep=-1,loading=false,pickerTarget=null;
@@ -75,7 +93,7 @@
   const say=text=>{$('status').textContent=text;};
   const current=()=>pattern.tracks[selected];
   const count=()=>pattern.lengthTicks/pattern.stepTicks;
-  const total=()=>pattern.tracks.reduce((n,t)=>n+t.events.length,0);
+  const total=()=>activePattern(pattern).tracks.reduce((n,t)=>n+t.events.length,0);
   const fmtPan=n=>n===0?'C':`${Math.round(Math.abs(n)*1000)/10}% ${n<0?'L':'R'}`;
   function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
   function focusKey(key){if(key){const target=[...$('matrix').querySelectorAll('button')].find(b=>b.dataset.focus===key);target?.focus({preventScroll:true});}}
@@ -84,14 +102,13 @@
     try{const p=copy(pattern);fn(p);const checked=valid(p);const boundary=preview.revise(checked);pattern=checked;revision++;refresh(focus);say(message+(preview.state==='playing'?(boundary?' Applies at the next loop boundary.':' Applies at the next unscheduled step; existing tails continue.') :''));return true;}
     catch(error){render(focus);say(`Not changed: ${error.message}`);return false;}
   }
-  function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);generated.clear();page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
+  function replace(p,message){if(preview.state!=='stopped'||loading)return;pattern=valid(p);page=0;selected=0;noteChoices.clear();revision++;render();say(message);}
   function ask(message){return revision===0||window.confirm(message);}
   function appendTrack(){if(pattern.tracks.length>=LIMITS.tracks)return;const i=pattern.tracks.length;let n=1;while(pattern.tracks.some(t=>t.id===`t${n}`))n++;if(mutate(p=>p.tracks.push(track(i,`t${n}`)),'Track added.')){selected=i;render(`track-${i}`);}}
   function chooseTrack(i){selected=i;render(`track-${i}`);say(`Editing ${current().name}.`);}
   function toggle(i,s){const t=pattern.tracks[i],tick=s*120,events=t.events.filter(e=>e.tick>=tick&&e.tick<tick+120);const focus=`step-${i}-${s}`;
     if(events.length&&(events.length>1||events[0].tick!==tick)&&!window.confirm(`Remove all ${events.length} events in step ${s+1} of ${t.name}?`))return;
     selected=i;
-    generated.get(t.id)?.delete(tick);
     mutate(p=>{const tr=p.tracks[i];if(events.length)tr.events=tr.events.filter(e=>e.tick<tick||e.tick>=tick+120);else tr.events.push({tick,velocity:100,...(tr.type==='midi'?{note:noteChoices.get(tr.id)??60,gateTicks:60}:{})});},`${t.name}: step ${s+1} ${events.length?'cleared':'added'}.`,focus);
   }
   function matrix(){const table=$('matrix');
@@ -102,10 +119,14 @@
       const body=table.createTBody();for(let i=0;i<12;i++){const tr=body.insertRow(),th=el('th',undefined,'track-cell');th.scope='row';const select=el('button',undefined,'track-select');select.type='button';select.dataset.focus=`track-${i}`;select.append(el('span',pad(i+1),'track-num'),el('span',undefined,'track-title'),el('span',undefined,'track-badge'));select.addEventListener('click',()=>pattern.tracks[i]?chooseTrack(i):appendTrack());th.append(select);tr.append(th);
         for(let j=0;j<16;j++){const td=tr.insertCell();if(j%4===0)td.className='beat';const b=el('button',undefined,'step');b.type='button';b.dataset.track=String(i);b.addEventListener('click',()=>toggle(i,Number(b.dataset.step)));td.append(b);}}
     }
-    for(let j=0;j<16;j++)table.tHead.rows[0].cells[j+1].textContent=pad(page*16+j+1);
+    for(let j=0;j<16;j++){
+      const column=table.tHead.rows[0].cells[j+1],step=page*16+j;
+      column.textContent=pad(step+1);
+      column.classList.toggle('outside',step>=count());
+    }
     const soloActive=pattern.tracks.some(t=>t.solo);
     for(let i=0;i<12;i++){const tr=table.tBodies[0].rows[i],t=pattern.tracks[i],select=tr.cells[0].firstElementChild;tr.classList.toggle('suppressed',Boolean(t&&(t.mute||(soloActive&&!t.solo))));tr.classList.toggle('soloed',Boolean(t?.solo));select.querySelector('.track-title').textContent=t?t.name:'Empty track';select.querySelector('.track-badge').textContent=t?(t.mute?'M':t.solo?'S':soloActive?'OFF':t.type==='midi'?'MIDI':'SMP'):'+';select.setAttribute('aria-label',t?`Select track ${i+1}: ${t.name}`:`Add track ${i+1}`);select.setAttribute('aria-pressed',String(Boolean(t&&i===selected)));select.disabled=!t&&i!==pattern.tracks.length;
-      for(let j=0;j<16;j++){const s=page*16+j,tick=s*120,b=tr.cells[j+1].firstElementChild,n=t?t.events.filter(e=>e.tick>=tick&&e.tick<tick+120).length:0;b.dataset.step=String(s);b.dataset.focus=`step-${i}-${s}`;b.textContent=n>1?String(n):'';b.disabled=!t||s>=count();b.setAttribute('aria-pressed',String(n>0));b.setAttribute('aria-label',`Track ${i+1}${t?': '+t.name:''}, step ${s+1}, ${n} ${n===1?'event':'events'}`);}
+      for(let j=0;j<16;j++){const s=page*16+j,tick=s*120,b=tr.cells[j+1].firstElementChild,n=t?t.events.filter(e=>e.tick>=tick&&e.tick<tick+120).length:0;b.dataset.step=String(s);b.dataset.focus=`step-${i}-${s}`;b.textContent=n>1?String(n):'';b.disabled=!t||s>=count();b.classList.toggle('outside',s>=count());b.setAttribute('aria-pressed',String(n>0));b.setAttribute('aria-label',`Track ${i+1}${t?': '+t.name:''}, step ${s+1}, ${n} ${n===1?'event':'events'}${s>=count()?', outside the loop':''}`);}
     }
   }
   function trackControls(){const t=current();$('trackHeading').firstChild.nodeValue=t?`TRACK ${pad(selected+1)} `:'NO TRACK ';$('trackTypeLabel').textContent=t?(t.type==='midi'?'MIDI':'SAMPLE'):'EMPTY';const controls=$('trackHeading').closest('section').querySelector('.track-controls');controls.querySelectorAll('input,button,select').forEach(x=>x.disabled=!t);$('localAudio').hidden=false;$('loadSample').disabled=!t;$('unloadSample').disabled=true;$('sampleStatus').textContent=t?'Open audio to use this track as a local sample.':'Select or add a track first.';if(!t)return;
@@ -116,17 +137,22 @@
   // Moving the slider should not repaint all 192 step buttons.
   function renderTempo(){
     $('tempo').value=pattern.tempo;
-    $('tempoSlider').value=pattern.tempo;
+    $('tempoValue').textContent=pattern.tempo+' BPM';
     $('lcdBpm').textContent=String(Math.round(pattern.tempo*10)/10);
   }
   function render(focus){page=Math.min(page,Math.max(0,Math.ceil(count()/16)-1));selected=Math.min(selected,Math.max(0,pattern.tracks.length-1));renderTempo();$('swing').value=pattern.swing*100;$('swingValue').textContent=`${Math.round(pattern.swing*1000)/10}%`;$('length').value=count();$('lcdSteps').textContent=`${count()} STEPS`;$('lcdTrack').textContent=current()?`TRACK ${pad(selected+1)}`:'NO TRACK';$('lcdEvents').textContent=`${String(total()).padStart(3,'0')} EVENTS`;$('pageNumber').textContent=`${pad(page*16+1)}-${pad(Math.min(count(),(page+1)*16))}`;$('prev').disabled=page===0;$('next').disabled=(page+1)*16>=count();matrix();trackControls();lockEditor();paintStep(playingStep);focusKey(focus);}
   function bindNumber(id,fn,message){$(id).addEventListener('change',e=>{const value=e.target.valueAsNumber;mutate(p=>fn(p,value),message);});}
   const editTrack=(fn,message)=>mutate(p=>fn(p.tracks[selected]),message);
-  $('tempoSlider').addEventListener('input',e=>{
+  $('tempo').addEventListener('input',e=>{
     const value=e.target.valueAsNumber;
     if(value!==pattern.tempo)mutate(p=>p.tempo=value,'Tempo updated.',null,renderTempo);
   });
-  bindNumber('tempo',(p,n)=>p.tempo=n,'Tempo updated.');bindNumber('length',(p,n)=>p.lengthTicks=n*120,'Pattern length updated.');
+  bindNumber('length',(p,n)=>{
+    const end=p.storedTicks??p.lengthTicks;
+    p.lengthTicks=n*p.stepTicks;
+    if(p.lengthTicks<end)p.storedTicks=end;
+    else delete p.storedTicks;
+  },'Pattern length updated.');
   $('swing').addEventListener('input',e=>$('swingValue').textContent=`${e.target.value}%`);$('swing').addEventListener('change',e=>mutate(p=>p.swing=Number(e.target.value)/100,'Swing updated.'));
   $('trackName').addEventListener('change',e=>editTrack(t=>t.name=e.target.value,'Track name updated.'));
   function sourceOf(t){return t.type==='midi'?'midi':t.sample.source;}
@@ -140,7 +166,7 @@
     const wasMidi=t.type==='midi';delete t.sample;delete t.channel;delete t.program;
     if(type==='midi'){
       t.type='midi';t.channel=i+1;t.program=0;
-      t.events=t.events.map(e=>({tick:e.tick,velocity:e.velocity,note:noteChoices.get(t.id)??60,gateTicks:Math.min(60,p.lengthTicks-playbackTick(e.tick,p.stepTicks,p.swing))}));
+      t.events=t.events.map(e=>({tick:e.tick,velocity:e.velocity,note:noteChoices.get(t.id)??60,gateTicks:Math.min(60,(p.storedTicks??p.lengthTicks)-playbackTick(e.tick,p.stepTicks,p.swing))}));
     }else{
       t.type='sample';t.sample={source:type,id:`sample-${t.id}`,...(type==='soundborb'?{profile:'original'}:{})};
       if(wasMidi)t.events=t.events.map(e=>({tick:e.tick,velocity:e.velocity}));
@@ -165,15 +191,19 @@
     const hasPads=pattern.tracks.some(t=>t.sample?.source==='soundborb');
     if(!pattern.tracks.some(t=>t.type==='sample')){
       if(revision===demoRevision||ask('Replace the current pattern with the example?')){
-        replace(example(),'Example loaded. Press Play to preview MIDI notes.');
+        replace(example(),'Example loaded. Press Play to listen.');
         demoRevision=revision;
       }
       return;
     }
-    const next=new Map();
-    if(mutate(p=>rollSamples(p,hasPads,next),'Example applied to your samples. Press Play to listen.'))generated=next;
+    mutate(p=>rollSamples(p,hasPads),'Example applied to your samples. Press Play to listen.');
   });
-  $('clear').addEventListener('click',()=>{if(preview.state!=='stopped'||loading)return;if(ask('Clear every step in this pattern? Track settings will be retained.')&&mutate(p=>p.tracks.forEach(t=>t.events=[]),'All steps cleared. Track settings retained.'))generated.clear();});
+  $('clear').addEventListener('click',()=>{
+    if(preview.state!=='stopped'||loading)return;
+    if(ask('Clear every step, including greyed out steps? Track settings will be retained.')){
+      mutate(p=>{for(const t of p.tracks)t.events=[];delete p.storedTicks;},'All steps cleared. Track settings retained.');
+    }
+  });
   $('open').addEventListener('click',()=> $('file').click());
   $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const at=revision;try{if(f.size>LIMITS.bytes)throw Error('Pattern exceeds 1 MiB');const p=importPattern(await f.text());if(at!==revision||preview.state!=='stopped'||loading)throw Error('Pattern or transport changed while the file was opening; stop and try again');if(!ask('Replace the current pattern with the selected file?'))return;replace(p,`Opened ${f.name}.`);}catch(error){say(`Could not open pattern: ${error.message}`);}});
   $('save').addEventListener('click',()=>{try{const p=valid(pattern),blob=new Blob([JSON.stringify(p,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='SU-1-pattern.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);say('Pattern download requested. Sample references only; audio is not included.');}catch(error){say(`Could not save pattern: ${error.message}`);}});
@@ -209,11 +239,11 @@
     const locked=preview.state!=='stopped'||loading,editLocked=loading||preview.state==='starting';
     $('exportSoundFont').disabled=locked;$('exportPerformance').disabled=locked;$('exportMidi').disabled=loading;$('play').disabled=loading||preview.state==='playing'||preview.state==='starting';
     for(const id of ['example','clear','open','openBank','bankProfile','reloadBank'])$(id).disabled=locked;
-    for(const id of ['tempo','tempoSlider','swing','length'])$(id).disabled=editLocked;
+    for(const id of ['tempo','swing','length'])$(id).disabled=editLocked;
     if(locked)for(const id of ['type','sampleId','profile','loadSample','unloadSample'])$(id).disabled=true;
     if(editLocked){document.querySelectorAll('.track-controls input,.track-controls select,.track-controls button,#matrix button').forEach(b=>b.disabled=true);}
   }
-  function paintStep(step){playingStep=step;for(const b of $('matrix').querySelectorAll('.step'))b.classList.toggle('playhead',Number(b.dataset.step)===step);for(let j=0;j<16;j++)$('matrix').tHead?.rows[0].cells[j+1].classList.toggle('playhead',page*16+j===step);}
+  function paintStep(step){if(step>=count())step=-1;playingStep=step;for(const b of $('matrix').querySelectorAll('.step'))b.classList.toggle('playhead',Number(b.dataset.step)===step);for(let j=0;j<16;j++)$('matrix').tHead?.rows[0].cells[j+1].classList.toggle('playhead',page*16+j===step);}
   const preview=StepUpPreview.createPreview(state=>{
     $('lcdMode').textContent={stopped:'STOP',starting:'WAIT',playing:'PLAY',paused:'PAUSE'}[state];
     $('play').disabled=state==='playing'||state==='starting';$('play').textContent=state==='paused'?'► RESUME':'► PLAY';$('pause').disabled=state!=='playing';$('stop').disabled=state==='stopped';
@@ -253,7 +283,7 @@
       if(file&&file.size>LIMITS.bytes)throw Error('Bank exceeds 1 MiB.');
       const result=await StepUpBorb.prepare({text:file?await file.text():undefined,pattern,profile:$('bankProfile').value,decode:b=>preview.decode(b),localBytes:assets.memory});
       pattern=result.pattern;borbAssets=result.store;
-      if(file){generated.clear();selected=page=0;noteChoices.clear();revision++;}
+      if(file){selected=page=0;noteChoices.clear();revision++;}
       say('SoundBorb ready: '+result.count+' occupied slots / tracks. Original recordings unchanged.');
     }catch(error){$('bankTools').open=true;say('Could not load SoundBorb: '+error.message+'. Check network access; local file browsers may block cross-origin requests. Existing pattern retained.');}
     finally{loading=false;render();document.dispatchEvent(new Event('mms-edit'));}
@@ -265,7 +295,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause('Playback paused while hidden. Press Play to resume.');});
   window.addEventListener('pagehide',()=>preview.stop());
   // Read-only diagnostics for browser tests; no mutable pattern or audio graph exposed.
-  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get pendingEdit(){return preview.pending;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return pattern.tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
+  globalThis.StepUpDiagnostics=Object.freeze({get state(){return preview.state;},get time(){return preview.time;},get elapsed(){return preview.elapsed;},get pendingEdit(){return preview.pending;},get dropped(){return preview.dropped;},get assetBytes(){return assets.memory+borbAssets.memory;},get soloTracks(){return pattern.tracks.filter(t=>t.solo).map(t=>t.id);},get audibleTracks(){const solo=pattern.tracks.some(t=>t.solo);return activePattern(pattern).tracks.filter(t=>!t.mute&&(!solo||t.solo)&&t.gain>0&&t.events.length).map(t=>t.id);},rms:()=>preview.rms(),peak:()=>preview.peak()});
   render();
   window.MMS?.mount('su',{
     read(project){
