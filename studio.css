@@ -7,8 +7,8 @@
 #mms[data-instrument=ek] { --lamp:#a9dbbc; --plastic:#c9cdc7 }
 #mms[data-instrument=sb] { --lamp:#ff8965; --plastic:#d7d5c7 }
 #mms * {box-sizing:border-box}
-#mms .routes,#mms .extras {display:flex;gap:4px}
-#mms .extras:empty,#mms [hidden]{display:none}
+#mms .routes,.mms-guide .extras {display:flex;gap:4px}
+.mms-guide .extras:empty,#mms [hidden]{display:none}
 #mms .routes::before {content:"MMS-1";white-space:nowrap;align-self:center;color:var(--lamp);letter-spacing:.09em;margin-right:6px}
 #mms button {
   display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;
@@ -26,7 +26,7 @@
 #mms [aria-current]::before{background:var(--lamp)!important;box-shadow:0 0 6px var(--lamp)!important}
 #mms .memory {background:#585e59;color:white}
 #mms[data-instrument=ek] button {border-radius:4px}
-#mms .extras button,#mms .session button {background:var(--lamp)}
+#mms .session button {background:var(--lamp)}
 #mms .notice {position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:94vw;width:max-content;z-index:100;
   color:#f2f3e6;background:#242824;border-left:4px solid var(--lamp);padding:10px 14px;font:14px/1.4 Arial,sans-serif;pointer-events:none}
 #mms dialog {width:min(430px,94vw);max-height:88dvh;background:#373c39;color:#eeede3;
@@ -47,18 +47,39 @@
 #mms .recent button:first-child {display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;text-transform:none;font-size:14px}
 #mms .recent small {display:block;margin-top:3px;font:12px Arial,sans-serif}
 #mms dialog button{min-height:42px}
-@media(max-width:1350px){.nameplate:has(#mms) :is(.product-spec,.model-number){display:none}}
-@media(max-width:1120px){
-  .nameplate:has(#mms){flex-wrap:wrap;gap:9px}
-  #mms{order:3;width:100%;margin:0;flex-wrap:wrap}
+/* Use the same cabinet edges and navigation position across hosted instruments. */
+@media(min-width:741px){html:has(#mms){scrollbar-gutter:stable}}
+body:has(#mms){margin:0;padding:10px 14px 24px}
+body:has(#mms) main{width:100%;max-width:1492px;margin:auto;padding:0}
+#soundborb:has(#mms) .instrument,.workbench:has(#mms) .instrument{padding-inline:16px}
+main .nameplate:has(#mms),main.instrument .nameplate:has(#mms){
+  display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;
+  gap:16px;min-height:62px;padding:6px 0;border-bottom-width:1px
+}
+main.instrument .nameplate:has(#mms){padding-inline:17px;border-top-width:2px;min-height:64px}
+.nameplate:has(#mms) :is(.brand,.maker,.identity){min-height:48px;gap:10px}
+.nameplate:has(#mms) svg{width:50px;flex:none}
+.nameplate:has(#mms) h1{margin:0;font:700 30px/1 Arial,sans-serif;letter-spacing:-.045em;color:#f5f5eb;white-space:nowrap}
+.nameplate:has(#mms) h1 span{font:inherit;letter-spacing:inherit;margin-left:.15em}
+.nameplate:has(#mms) p{
+  display:block;margin:4px 0 0;color:#cecfc5;font:700 10px/1.2 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase
+}
+@media(max-width:1040px){
+  main .nameplate:has(#mms),main.instrument .nameplate:has(#mms){flex-wrap:wrap;gap:7px;justify-content:space-between}
+  #mms{width:100%;margin:0}
   #mms .routes{flex:1}
   #mms .routes button{flex:1}
   #mms button{min-height:42px}
 }
 @media(max-width:740px){
+  body:has(#mms){padding:6px 6px 16px}
+  #soundborb:has(#mms) .instrument,.workbench:has(#mms) .instrument{padding-inline:8px}
+  main.instrument .nameplate:has(#mms){padding-inline:9px}
+  .nameplate:has(#mms) :is(.brand,.maker,.identity){gap:6px;min-height:33px}
+  .nameplate:has(#mms) p{font-size:9px;letter-spacing:.05em;margin-top:2px}
+  .nameplate:has(#mms) h1{font-size:clamp(17px,5.5vw,23px)}
+  .nameplate:has(#mms) svg{width:32px}
   #mms .routes::before{display:none}
-  #mms .extras{width:100%}
-  #mms .extras button{flex:1}
   #mms .routes button{padding:5px 1px 7px;min-width:0}
   #mms button{font-size:10px;min-height:44px;padding-inline:6px}
   #mms .routes button{display:flex;flex-direction:column;gap:2px;position:relative}
@@ -99,26 +120,34 @@
     flex-direction:column;align-items:stretch;gap:5px;padding:9px 12px;
   }
   .mms-guide button{min-height:44px}
+  .mms-guide .extras button{flex:1}
 }
 
-/* One short playing guide on each cabinet. */
-.quick-start{--guide-accent:#ffbc55}
-#soundborb .quick-start{--guide-accent:#ff8965}
-.utilities .quick-start{--guide-accent:#a9dbbc}
-.quick-start>summary,#sb-queue-details>summary{
-  font:700 14px/1.4 Arial,sans-serif;letter-spacing:.015em;text-transform:none;
-  min-height:44px;align-content:center;cursor:pointer
-}
-/* Draw the disclosure indicator so WebKit never substitutes an emoji. */
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary{
-  display:flex;align-items:center;gap:8px;list-style:none
-}
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::-webkit-details-marker{display:none}
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::before{
+/* Bank Files stays on the sequencer panel. */
+#bankTools>summary{display:flex;align-items:center;gap:8px;list-style:none}
+#bankTools>summary::-webkit-details-marker{display:none}
+#bankTools>summary::before{
   content:"";width:7px;height:7px;margin-inline:2px 4px;border:solid currentColor;
   border-width:0 2px 2px 0;transform:rotate(-45deg)
 }
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)[open]>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+#bankTools[open]>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+/* Lower controls use the same disclosure rhythm at both levels. */
+.utilities{--page-border:#56635b;--page-ink:#e0e5df;--page-muted:#b6c2b8;color:var(--page-ink);margin:18px 0 0;border:1px solid var(--page-border);border-radius:5px;background:#2a312e}
+.utilities details{display:block;margin:0;padding:0 14px;border:0;font:14px/1.5 Arial,Helvetica,sans-serif}
+.utilities details+details,.utilities .utility-disclosure{border-top:1px solid var(--page-border)}
+.utilities details>summary{
+  display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0;
+  font:700 14px/1.35 Arial,Helvetica,sans-serif;letter-spacing:.015em;list-style:none;
+  cursor:pointer;color:var(--page-ink)
+}
+.utilities summary::-webkit-details-marker{display:none}
+.utilities .utility-panel>summary::before{content:"";width:16px;height:3px;background:var(--page-accent)}
+.utilities summary::after{content:"";margin-left:auto;margin-right:4px;width:7px;height:7px;border:solid var(--page-muted);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.utilities details[open]>summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+.utilities details[open]>summary,.utilities summary:hover{color:var(--page-accent)}
+.utilities summary:focus-visible{outline:2px solid var(--page-accent);outline-offset:-2px}
+.utilities details[open]{padding-bottom:14px}
+.utilities details details{background:var(--page-bg);padding-inline:12px}
 .quick-start>ol{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
   list-style:none;counter-reset:step;margin:0;padding:4px 0 8px;
@@ -127,17 +156,22 @@
 .quick-start li{position:relative;padding-left:30px;counter-increment:step}
 .quick-start li::before{
   content:counter(step,decimal-leading-zero);position:absolute;left:0;
-  font:bold 15px/1.35 monospace;color:var(--guide-accent)
+  font:bold 15px/1.35 monospace;color:var(--page-accent)
 }
 .quick-start b{color:#fff}
-@media(max-width:760px){/* Draw the disclosure indicator so WebKit never substitutes an emoji. */
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary{
-  display:flex;align-items:center;gap:8px;list-style:none
+
+.utilities+footer,.utilities+footer nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+.utilities+footer{border:0;margin:0;padding:14px 2px;font:12px/1.5 Arial,sans-serif;color:inherit}
+.utilities+footer span{margin-right:auto}
+.utilities+footer a{color:var(--link-ink,var(--page-accent));text-underline-offset:3px}
+.utilities+footer a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(prefers-color-scheme:dark){
+  .utilities+footer{color:#b6c2b8}
+  .utilities+footer a{color:var(--page-accent)}
 }
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::-webkit-details-marker{display:none}
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)>summary::before{
-  content:"";width:7px;height:7px;margin-inline:2px 4px;border:solid currentColor;
-  border-width:0 2px 2px 0;transform:rotate(-45deg)
+@media(max-width:760px){
+  .quick-start>ol{grid-template-columns:1fr;gap:10px}
+  .utilities details{padding-inline:10px}
+  .utilities+footer,.utilities+footer nav{gap:6px 12px}
+  .utilities+footer span{width:100%}
 }
-.instrument :is(.quick-start,#sb-queue-details,#bankTools)[open]>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
-.quick-start>ol{grid-template-columns:1fr;gap:10px}}

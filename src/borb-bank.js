@@ -44,11 +44,14 @@ async function bytes(address,limit,signal){
   const result=new Uint8Array(size);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length;}return result.buffer;
 }
 async function json(address,signal){return JSON.parse(new TextDecoder().decode(await bytes(address,1048576,signal)));}
+async function loadCatalogue(signal){
+  const [manifest,tags]=await Promise.all([json(SB1.manifest,signal),json(SB1.catalogue,signal)]);
+  return {approved:catalogue(manifest,tags),tags};
+}
 async function prepare({text,pattern,profile,decode,localBytes}){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
   try{
-    const [manifest,tags]=await Promise.all([json(SB1.manifest,controller.signal),json(SB1.catalogue,controller.signal)]);
-    const approved=catalogue(manifest,tags);
+    const {approved,tags}=await loadCatalogue(controller.signal);
     let next=pattern;
     if(text!==undefined){const bank=importSampleBank(text,new Set(approved.keys()));next=bankPattern(pattern,bank,approved,profile);}
     const refs=next.tracks.filter(t=>t.type==='sample'&&t.sample.source==='soundborb').map(t=>t.sample);
@@ -69,5 +72,5 @@ async function prepare({text,pattern,profile,decode,localBytes}){
     return {pattern:next,store,count:refs.length};
   }finally{clearTimeout(timeout);controller.abort();}
 }
-globalThis.StepUpBorb=Object.freeze({catalogue,validateBalanced,key,url,bankPattern,prepare});
+globalThis.StepUpBorb=Object.freeze({catalogue,loadCatalogue,validateBalanced,key,url,bankPattern,prepare});
 })();

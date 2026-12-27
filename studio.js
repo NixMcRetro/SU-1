@@ -37,30 +37,41 @@
     }
     return next;
   }
-  function demo() {
-    const p=fresh('First Flock');
-    // Two bars of call and response. Each pad gets a turn, with space for live keys.
-    const kit=[
-      ['beep-boop-004','#004 Clicks',[0,8,16,24]],
-      ['beep-boop-001','#001 Chirps',[4,12,20,28]],
-      ['beep-boop-003','#003 Imitations',[2,10,18,26]],
-      ['beep-boop-002','#002 Imitations',[6,22]],
-      ['beep-boop-013','#013 Clicks',[14,30]],
-      ['chips-here-064','#230 Chirps',[3,19]],
-      ['chirperz-038','#269 Imitations',[7]],
-      ['noiezes-009','#069 Squawks & Squeals',[11]],
-      ['chirperzz-033','#120 Chirps',[15]],
-      ['blerckerz-003','#029 Chirps',[21]],
-      ['chips-here-040','#207 Clicks',[25]],
-      ['chirps-sleep-002','#338 Chirps',[31]]
-    ];
-    p.pattern=build(null,kit.map(([id])=>id),'original');
-    p.pattern.tempo=108;
-    p.pattern.lengthTicks=32*p.pattern.stepTicks;
-    kit.forEach(([,name,steps],i)=>{
-      const track=p.pattern.tracks[i];
-      track.name=name;
-      track.events=steps.map(t=>({tick:t*p.pattern.stepTicks,velocity:t%4?82:106}));
+  function shuffle(items) {
+    for(let i=items.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [items[i],items[j]]=[items[j],items[i]];
+    }
+    return items;
+  }
+  function demo(clips,previous) {
+    // Choose short, approved recordings so their tails leave room for other pads.
+    const used=new Set(slots(previous));
+    const pool=clips.filter(c=>c.duration<=1.5 && !used.has(c.id));
+    if(pool.length<12)throw Error('Not enough new sounds. Please reload the sound library.');
+    const kit=shuffle(pool).slice(0,12);
+    const p=fresh('Bird Jam #'+String(kit[0].number).padStart(3,'0'));
+    const pat=p.pattern=build(null,kit.map(c=>c.id),'original');
+    pat.tempo=96+Math.floor(Math.random()*25);
+    pat.lengthTicks=32*pat.stepTicks;
+    pat.tracks.forEach((track,i)=>{
+      const clip=kit[i];
+      track.name=(clip.name||clip.title).slice(0,80);
+    });
+    // Two alternating pulse sounds, then two replies and a rest per beat.
+    // Walk a shuffled deck so every other pad answers at least once.
+    const replies=shuffle(pat.tracks.slice(2));
+    const last=previous?.tracks.flatMap(t=>t.events.map(e=>e.tick))||[];
+    const rests=Array.from({length:8},()=>1+Math.floor(Math.random()*3));
+    if(last.length===24 && rests.every((rest,i)=>!last.includes((4*i+rest)*pat.stepTicks)))rests[0]=rests[0]%3+1;
+    let index=0;
+    rests.forEach((rest,i)=>{
+      const beat=4*i;
+      pat.tracks[i%2].events.push({tick:beat*pat.stepTicks,velocity:106});
+      for(let j=1;j<=3;j++){
+        if(j===rest)continue;
+        replies[index++%replies.length].events.push({tick:(beat+j)*pat.stepTicks,velocity:j===2?94:80});
+      }
     });
     return p;
   }
@@ -128,7 +139,7 @@
     bar.dataset.instrument=key;
     bar.innerHTML=`<div class="routes" role="navigation" aria-label="Studio instruments"></div>
       <button class="memory" aria-haspopup="dialog" type="button">Projects ▾</button>
-      <div class="extras"></div><div class="notice" role="status"></div>
+      <div class="notice" role="status"></div>
       <dialog aria-label="Studio projects">
         <div class="title"><strong>McRetro Music Studio</strong><button type="button" class="close">Close</button></div>
         <p>Pick your birds. Build your beat. Play your tune.</p>
@@ -151,13 +162,17 @@
         <div class="message" aria-live="polite"></div><div class="recent"></div>
       </dialog>`;
     const plate=document.querySelector('.instrument .nameplate');
-    plate.insertBefore(bar,plate.lastElementChild);
+    document.title=plate.querySelector('h1').textContent+' | McRetro Music Studio';
+    plate.append(bar);
     const guide=document.createElement('section');
     guide.className='mms-guide';
     guide.dataset.instrument=key;
     guide.setAttribute('aria-label','Studio workflow');
     guide.innerHTML='<strong></strong><span></span><button type="button" hidden></button>';
     const [step,hint,next]=guide.children;
+    const extras=document.createElement('div');
+    extras.className='extras';
+    guide.append(extras);
     step.textContent={sb:'1 · Choose sounds',su:'2 · Build a beat',ek:'3 · Play along'}[key];
     if(key==='su'){
       const tools=document.getElementById('bankTools');
@@ -211,7 +226,7 @@
     find('.notice').hidden=true;
     const button=(parent,label,fn)=>{
       const b=document.createElement('button'); b.type='button'; b.textContent=label;
-      b.onclick=fn; find(parent).append(b); return b;
+      b.onclick=fn; (typeof parent==='string'?find(parent):parent).append(b); return b;
     };
     let db,p=fresh(),ready=false,previous='',chain=Promise.resolve(),timer;
     const name=find('input'), expiry=find('[data-expiry]'), remove=find('[data-delete]');
@@ -292,7 +307,30 @@
       if(key===target) { b.setAttribute('aria-current','page'); b.disabled=true; }
 
     }
-    find('.session button').onclick=()=>go(key==='sb'?'su':key,demo());
+    const jam=find('.session button');
+    jam.onclick=async()=>{
+      const controller=new AbortController();
+      const cancel=()=>controller.abort();
+      const timer=setTimeout(cancel,15000);
+      dialog.addEventListener('close',cancel);
+      jam.disabled=true;
+      jam.textContent='Choosing sounds…';
+      try {
+        // SB-1 already has a validated library. Other instruments only need it on demand.
+        const clips=adapter.catalogue ? adapter.catalogue() :
+          Array.from((await StepUpBorb.loadCatalogue(controller.signal)).approved.values());
+        if(!dialog.open || controller.signal.aborted)return;
+        snapshot();
+        await go(key==='sb'?'su':key,demo(clips,p.pattern));
+      } catch(e) {
+        if(dialog.open)status('Could not start a jam. '+e.message+' Please try again.');
+      } finally {
+        clearTimeout(timer);
+        dialog.removeEventListener('close',cancel);
+        jam.disabled=false;
+        jam.textContent='Try a Bird Jam';
+      }
+    };
     find('[data-save]').onclick=()=>{
       try {
         if(!ready) return;
@@ -349,7 +387,7 @@
         describe();
         status('Opening project…');
         const message=await adapter.load(p,(label,fn)=>{
-          const b=button('.extras',label.startsWith('Bird')?'Bird keys':'► Play beat',fn);
+          const b=button(extras,label.startsWith('Bird')?'Bird keys':'► Play beat',fn);
           b.title=label;
           b.setAttribute('aria-label',label);
           return b;

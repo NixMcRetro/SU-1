@@ -11,7 +11,7 @@
 </head>
 <body>
 <main class="instrument" aria-labelledby="product">
- <header class="nameplate"><div class="brand"><span class="brand-mark" aria-hidden="true">▂▃▅▇</span><div><h1 id="product">StepUp <span>SU-1</span></h1><p>PROGRAMMABLE STEP SEQUENCER</p></div></div><div class="version"><strong>0.14.0</strong><span>PREVIEW</span></div></header>
+ <header class="nameplate"><div class="brand"><svg class="brand-mark" viewBox="0 0 56 36" aria-hidden="true" fill="currentColor"><path d="M0 27h14v-6h14v-7h14V5h14v29H0z"/></svg><div><h1 id="product">StepUp <span>SU-1</span></h1><p>PROGRAMMABLE STEP SEQUENCER</p></div></div></header>
  <div class="faceplate">
   <section class="control-deck" aria-label="Pattern controls">
    <div class="display" aria-label="Pattern display"><div class="display-top"><span>SEQUENCE</span><span id="lcdMode">STOP</span></div><div class="display-main"><div><span id="lcdBpm">120</span><small>BPM</small></div><div class="lcd-side"><span id="lcdSteps">16 STEPS</span><span id="lcdTrack">TRACK 01</span></div></div><div class="display-footer"><span id="lcdEvents">000 EVENTS</span><span>4/4, 1/16</span></div></div>
@@ -26,20 +26,30 @@
    </div>
   </section>
   <section class="transport control-group" aria-label="Transport"><div class="transport-buttons"><button id="play" type="button">► PLAY</button><button id="pause" type="button" disabled>II PAUSE</button><button id="stop" type="button" disabled>■ STOP</button></div><label for="master">VOLUME <output id="masterValue">100%</output><input id="master" type="range" min="0" max="100" value="100"></label><div class="output-deck"><span>OUTPUT LEVEL</span><meter id="outputMeter" min="0" max="1" value="0" low=".01" high=".8" optimum=".4" aria-label="Output peak"></meter><output id="outputDb">−∞ dBFS</output></div><output id="voiceWarning" class="voice-warning" role="status" hidden></output></section>
-  <section class="track-deck" aria-labelledby="trackHeading"><div class="section-bar"><h2 id="trackHeading">TRACK 01 <span>SETTINGS</span></h2><span id="trackTypeLabel" class="track-kind">MIDI</span></div><p class="track-notice" id="trackNotice" aria-live="polite"></p><div class="track-controls"><label class="track-name" for="trackName">NAME<input id="trackName" maxlength="80"></label><label for="type">SOURCE<select id="type"><option value="midi">MIDI</option><option value="local">Local sample</option><option value="soundborb">SoundBorb sample</option></select></label><div id="midiFields" class="fields"><label for="channel">CHANNEL<input id="channel" type="number" min="1" max="16" step="1"></label><label for="program">PROGRAM<input id="program" type="number" min="0" max="127" step="1"></label><label for="note">NEW NOTE<input id="note" type="number" min="0" max="127" step="1" value="60"></label></div><div id="sampleFields" class="fields" hidden><label for="sampleId">SAMPLE ID<input id="sampleId" maxlength="128"></label><label for="profile" id="profileField">PROFILE<select id="profile"><option value="original">Original</option><option value="balanced">Balanced</option></select></label></div><label class="slider" for="gain">LEVEL <output id="gainValue">80%</output><input id="gain" type="range" min="0" max="100" value="80" step="0.1"></label><label class="slider" for="pan">PAN <output id="panValue">C</output><input id="pan" type="range" min="-100" max="100" step="0.1" value="0"></label><div id="localAudio" class="local-audio"><div class="track-switches"><button id="loadSample" type="button">OPEN AUDIO</button><button id="unloadSample" type="button">UNLOAD</button></div><input id="sampleFile" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a" hidden><span id="sampleStatus" role="status">No audio attached.</span></div><div class="track-switches"><button id="mute" type="button" aria-pressed="false">MUTE</button><button id="solo" type="button" aria-pressed="false">SOLO</button></div></div></section>
+  <section class="track-deck" aria-labelledby="trackHeading"><div class="section-bar"><h2 id="trackHeading">TRACK 01 <span>SETTINGS</span></h2><span id="trackTypeLabel" class="track-kind">MIDI</span></div><p class="track-notice" id="status" role="status" aria-live="polite"></p><div class="track-controls"><label class="track-name" for="trackName">NAME<input id="trackName" maxlength="80"></label><label for="type">SOURCE<select id="type"><option value="midi">MIDI</option><option value="local">Local sample</option><option value="soundborb">SoundBorb sample</option></select></label><div id="midiFields" class="fields"><label for="channel">CHANNEL<input id="channel" type="number" min="1" max="16" step="1"></label><label for="program">PROGRAM<input id="program" type="number" min="0" max="127" step="1"></label><label for="note">NEW NOTE<input id="note" type="number" min="0" max="127" step="1" value="60"></label></div><div id="sampleFields" class="fields" hidden><label for="sampleId">SAMPLE ID<input id="sampleId" maxlength="128"></label><label for="profile" id="profileField">PROFILE<select id="profile"><option value="original">Original</option><option value="balanced">Balanced</option></select></label></div><label class="slider" for="gain">LEVEL <output id="gainValue">80%</output><input id="gain" type="range" min="0" max="100" value="80" step="0.1"></label><label class="slider" for="pan">PAN <output id="panValue">C</output><input id="pan" type="range" min="-100" max="100" step="0.1" value="0"></label><div id="localAudio" class="local-audio"><div class="track-switches"><button id="loadSample" type="button">OPEN AUDIO</button><button id="unloadSample" type="button">UNLOAD</button></div><input id="sampleFile" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a" hidden><span id="sampleStatus" role="status">No audio attached.</span></div><div class="track-switches"><button id="mute" type="button" aria-pressed="false">MUTE</button><button id="solo" type="button" aria-pressed="false">SOLO</button></div></div></section>
   <div class="section-bar"><h2>STEP MATRIX <span>12 TRACKS</span></h2><div class="pages" aria-label="Step pages"><button id="prev" type="button" aria-label="Previous 16 steps">◄</button><output id="pageNumber" aria-live="polite">01-16</output><button id="next" type="button" aria-label="Next 16 steps">►</button></div></div>
   <div class="grid-scroll" tabindex="0" aria-label="Step matrix, scroll horizontally to view more steps"><table id="matrix" aria-label="Sequencer step editor"></table></div>
   <p class="grid-hint">Tap a square to change a beat. Swipe sideways for more steps.</p>
   <div class="bottom-lip"><span class="power-led" aria-hidden="true"></span><span>PROGRAMMABLE SEQUENCER</span><span class="serial">SU-1 / 12 × 16</span></div>
  </div>
- <p id="status" role="status" aria-live="polite">Ready.</p>
- <details class="help quick-start"><summary>Quick Start</summary>
+ <section class="utilities" aria-label="Sequencer help">
+ <details class="help quick-start utility-panel"><summary>Quick Start</summary>
   <ol>
    <li>Press <b>Example</b> for a beat. Press again to shuffle it.</li>
    <li>Press <b>Play</b>. Tap squares to change the beat.</li>
    <li>Press <b>Save Pattern</b><span class="send-tip"> or <b>Send beat to EK-1</b></span>.</li>
   </ol>
  </details>
- <nav class="related-instruments" aria-label="Related instruments"><a href="https://mcretro.net/goodies/">Back to Goodies</a> <a href="https://mcretro.net/projects/ek-1/">Electronic Keyboard EK-1</a> <a href="https://mcretro.net/projects/sb-1/">SoundBorb SB-1</a></nav>
+ </section>
+ <footer>
+  <span>StepUp SU-1 · McRetro Music Studio</span>
+  <nav class="related-instruments" aria-label="Related instruments">
+   <a href="https://mcretro.net/goodies/">Goodies</a>
+   <a href="https://mcretro.net/projects/sb-1/">SoundBorb SB-1</a>
+   <a href="https://mcretro.net/projects/ek-1/">Keyboard EK-1</a>
+  </nav>
+  <a href="LICENSE">GPL-3.0-only</a>
+  <a href="https://github.com/NixMcRetro/SU-1">Source code</a>
+ </footer>
 </main>
 </body></html>
