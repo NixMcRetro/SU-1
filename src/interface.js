@@ -71,7 +71,7 @@
   let borbAssets=StepUpAssets.createAssets();
   const resolveAudio=ref=>ref.source==='soundborb'?borbAssets.resolve({source:'local',id:StepUpBorb.key(ref)}):assets.resolve(ref);
   const noteChoices=new Map();
-  const say=text=>{$('status').textContent=text;$('trackNotice').textContent=text;};
+  const say=text=>{$('status').textContent=text;};
   const current=()=>pattern.tracks[selected];
   const count=()=>pattern.lengthTicks/pattern.stepTicks;
   const total=()=>pattern.tracks.reduce((n,t)=>n+t.events.length,0);

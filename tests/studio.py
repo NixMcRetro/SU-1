@@ -20,17 +20,19 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+library = site / 'chirp/soundborb'
+approved = {key+'.mp3' for key, tag in json.loads((library/'tags.json').read_text())['clips'].items()
+            if tag['disposition']=='keep'}
+
+
 def recording(route):
-    # Keep the production URL allowlist intact and serve only the twelve demo clips.
+    # A random jam may request any approved original recording.
     name = urlparse(route.request.url).path.rsplit('/', 1)[-1]
     root = site / 'chirp/soundborb'
     if name in ('clips.json', 'tags.json'):
         path = root / name
     else:
-        assert name in {clip+'.mp3' for clip in (
-            'beep-boop-004','beep-boop-001','beep-boop-003','beep-boop-002',
-            'beep-boop-013','chips-here-064','chirperz-038','noiezes-009',
-            'chirperzz-033','blerckerz-003','chips-here-040','chirps-sleep-002')}
+        assert name in approved
         path = root / 'audio' / name
     route.fulfill(path=path, headers={'Access-Control-Allow-Origin': '*'})
 
@@ -48,7 +50,7 @@ def run(browser, base, width):
         if label in ('Try a Bird Jam','Export project'):
             page.locator('#mms button').filter(has_text=label).first.click()
         else:
-            page.locator('#mms [title*="'+label+'"]').first.click()
+            page.locator(':is(#mms,.mms-guide) [title*="'+label+'"]').first.click()
         if label not in ("Play / Stop","Bird Keyboard","Export project"):
             page.wait_for_url(lambda url: urlparse(url).path != before)
         expect(page.locator('#mms:not([inert])')).to_be_visible()
@@ -83,7 +85,7 @@ def run(browser, base, width):
     expect(page.locator('#backingVolume')).to_have_value('100')
     page.locator('#volume').evaluate("e=>{e.value=61;e.dispatchEvent(new Event('input',{bubbles:true}))}")
     click('Play / Stop')
-    expect(page.locator('#mms .extras button').first).to_contain_text('Stop beat')
+    expect(page.locator('.mms-guide .extras button').first).to_contain_text('Stop beat')
     expect(status).to_contain_text('Playing backing')
     page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===24 && EK1.outputPeak()>0.00001")
     click('Bird Keyboard')
@@ -95,23 +97,29 @@ def run(browser, base, width):
     page.wait_for_function("EK1.outputPeak()>0.00001",timeout=2000)
     page.keyboard.up('z')
     click('Choose Sounds')
-    page.locator('#sb-pads .sb-pad').nth(0).click()
-    page.locator('#sb-clips [data-id="beep-boop-001"]').click()
+    pad = page.locator('#sb-pads .sb-pad').first
+    number = '002' if pad.get_attribute('data-clip-id') == 'beep-boop-001' else '001'
+    sample = 'beep-boop-' + number
+    pad.click()
+    page.locator(f'#sb-clips [data-id="{sample}"]').click()
     page.click('#sb-assign')
     # The guide and nameplate must commit to the same local project.
     page.locator('.mms-guide button').click()
     page.wait_for_url('**/projects/su-1/**')
     expect(page.locator('#mms:not([inert])')).to_be_visible()
-    expect(page.locator('#trackName')).to_have_value('#001 Beep Boop')
+    label = 'Triple Chirp' if number == '001' else 'Double Chirp'
+    expect(page.locator('#trackName')).to_have_value(f'#{number} {label}')
     expect(page.locator('#tempo')).to_have_value('116')
     assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 12
     click('Edit Sounds')
-    expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id','beep-boop-001')
+    expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id',sample)
     click('Play on Keyboard')
     expect(page.locator('#volume')).to_have_value('61')
     click('Bird Keyboard')
     page.wait_for_function("EK1.state.soundfont && EK1.state.engine==='soundfont'")
     assert page.evaluate("EK1.state.engine==='soundfont'")
+    page.keyboard.press('z')
+    expect(page.locator('#displayMain')).to_have_text(f'#{number} {label}')
     click('Edit Beat')
     page.click('#mms .memory')
     with page.expect_download() as download:
@@ -209,6 +217,88 @@ def run(browser, base, width):
 
 
 
+def random_jams(browser, base):
+    context = browser.new_context()
+    context.route('https://mcretro.net/**', recording)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda exc: errors.append(str(exc)))
+    page.goto(base+'/projects/sb-1/')
+    sizes = {}
+    def check_header(title):
+        expect(page.locator('#mms:not([inert])')).to_be_visible()
+        expect(page.locator('.nameplate h1')).to_have_text(title)
+        expect(page).to_have_title(title+' | McRetro Music Studio')
+        expect(page.locator('.nameplate .version')).to_have_count(0)
+        expect(page.locator('.utilities .quick-start li')).to_have_count(3)
+        for width in (320, 390, 768, 1041, 1440):
+            page.set_viewport_size({'width':width,'height':850})
+            positions = page.evaluate("""() => {
+              const rect = el => {const r=el.getBoundingClientRect();return [r.x,r.y,r.height,r.width].map(Math.round)};
+              const labels = [...document.querySelectorAll('.nameplate h1,.nameplate h1+p')];
+              const buttons = [...document.querySelectorAll('#mms .routes button,#mms .memory')];
+              return [...labels.map(el=>rect(el).slice(0,3)), ...buttons.map(rect)];
+            }""")
+            assert len(positions) == 6
+            assert positions == sizes.setdefault(width, positions), (title, width, positions, sizes[width])
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    def project():
+        with page.expect_download() as download:
+            page.click('#mms [data-save]')
+        return json.loads(download.value.path().read_text())
+
+    check_header('SoundBorb SB-1')
+    eligible = {c['id'] for c in json.loads((library/'clips.json').read_text())['clips']
+                if c['duration'] <= 1.5 and c['id']+'.mp3' in approved}
+    kits, beats, ids = set(), [], set()
+    for source in ('sb', 'su', 'ek', 'ek'):
+        page.click('#mms .memory')
+        before = page.url
+        if source == 'sb':
+            expect(page.locator('[data-jam-expiry]')).to_have_value('0')
+            page.select_option('[data-jam-expiry]', '30')
+        if source == 'su':
+            # A failed lookup must leave the current kit intact and allow retry.
+            page.route('**/tags.json', lambda route: route.abort(), times=1)
+            page.click('#mms .session button')
+            expect(page.locator('#mms .message')).to_contain_text('Could not start a jam')
+            assert project()['pattern'] == first['pattern']
+        page.click('#mms .session button')
+        page.wait_for_url(lambda url: url != before)
+        check_header('Electronic Keyboard EK-1' if source=='ek' else 'StepUp SU-1')
+        page.click('#mms .memory')
+        expect(page.locator('[data-jam-expiry]')).to_have_value('30')
+        expect(page.locator('[data-expiry]')).to_have_value('30')
+        jam = project()
+        assert 'expiryDays' not in jam and ' Jam · ' in jam['name']
+        assert page.locator('#mms .session span').text_content().count('BPM') == 1
+        assert page.locator('#mms dialog p').first.evaluate("el=>getComputedStyle(el).fontSize") == '14px'
+        assert jam['id'] not in ids
+        ids.add(jam['id'])
+        pattern = jam['pattern']
+        kit = {t['sample']['id'] for t in pattern['tracks']}
+        assert len(kit) == 12 and kit <= eligible and kit.isdisjoint(kits)
+        kits = kit
+        assert 96 <= pattern['tempo'] <= 120 and pattern['lengthTicks'] == 32 * pattern['stepTicks']
+        assert all(t['events'] for t in pattern['tracks'])
+        ticks = {e['tick'] for t in pattern['tracks'] for e in t['events']}
+        assert len(ticks) == 24 and ticks != beats
+        beats = ticks
+        page.keyboard.press('Escape')
+        if source == 'sb':
+            first, original = jam, page.url
+        elif source == 'su':
+            page.click('#mms [title="Jam Along"]')
+            page.wait_for_url('**/projects/ek-1/**')
+            expect(page.locator('#mms:not([inert])')).to_be_visible()
+    page.goto(original)
+    page.click('#mms .memory')
+    assert project()['pattern'] == first['pattern']
+    assert not errors, errors
+    context.close()
+    print('PASS random jams on all instruments, retry, saved beat and aligned headers')
+
+
 def storage(browser, base):
     page = browser.new_page(viewport={'width': 390, 'height': 844})
     url = base+'/projects/su-1/'
@@ -272,7 +362,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     for path in sb.iterdir():
         if path.suffix in ('.css','.js','.html'):
             (dest/path.name).symlink_to(path)
-    for name in ('studio.css','studio.js'):
+    for name in ('studio.css','studio.js','sounds.js'):
         assert (su/name).read_bytes()==(ek/name).read_bytes()==(sb/name).read_bytes()
     for directory in (su,ek):
         (root/directory.name).symlink_to(directory)
@@ -282,6 +372,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder)) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        random_jams(browser,'http://127.0.0.1:'+str(server.server_port))
         storage(browser,'http://127.0.0.1:'+str(server.server_port))
         for width in (375,1280):
             run(browser,'http://127.0.0.1:'+str(server.server_port),width)

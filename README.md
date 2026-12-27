@@ -6,7 +6,7 @@ A retro-inspired step sequencer for samples, MIDI, and musical experimentation.
 
 **Pick your birds. Build your beat. Play your tune.**
 
-On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a separate example. Switch instruments with the keys in the nameplate.
+On the hosted instruments, open **Projects** and choose **Try a Bird Jam** for a fresh beat with 12 randomly selected sounds. Each jam is saved as a separate project. Switch instruments with the keys in the nameplate.
 
 1. **SB-1 Sounds** — Tap a pad to hear it. Pick a library recording and press **Set** to swap it. Choose **Send 12 pads to SU-1** (the count follows your kit). For listening and queues, visit [SoundBorb](https://mcretro.net/chirp/soundborb/).
 2. **SU-1 Beats** — Each pad is now a track. Press **Example** to add a beat to your pads, or tap squares yourself. Press **Play**. Press **Example** again to shuffle the generated hits. Your sounds and hand-placed hits stay in place. Reopening a project keeps its saved hits. Without samples, it loads a MIDI demo. Choose **Send beat to EK-1** when the pattern is ready. On phones, scroll below the matrix for track and timing controls.
@@ -18,7 +18,7 @@ The studio needs all three project paths on the same origin. Standalone download
 
 ## Play and Make a Pattern
 
-The hosted and published development preview is [v0.14.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.14.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
+The hosted and published development preview is [v0.15.0](https://github.com/NixMcRetro/SU-1/releases/tag/v0.15.0). [Play on McRetro.net](https://mcretro.net/projects/su-1/), or extract the offline ZIP and open index.html.
 
 Press **EXAMPLE** and **PLAY** to get started. Edit 12 tracks in 16-step pages, with patterns up to 64 steps. The preview uses triangle-wave MIDI tones rather than General MIDI instruments.
 
@@ -40,7 +40,7 @@ The preview supports up to 32 scheduled or active voices and 512 audible events 
 
 Run `npm test` on Node.js 22 or later. No runtime dependencies. Browser tests use Playwright (`npm ci --ignore-scripts`, `npx playwright install --with-deps chromium firefox webkit`, `npm run test:browser`).
 
-In the [v0.14.0 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.14.0), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.14.0/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.14.0/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
+In the [v0.15.0 source tree](https://github.com/NixMcRetro/SU-1/tree/v0.15.0), edit [exchange.mjs](https://github.com/NixMcRetro/SU-1/blob/v0.15.0/src/exchange.mjs) and run `npm run build` from the project root. The [build script](https://github.com/NixMcRetro/SU-1/blob/v0.15.0/scripts/build-exchange.mjs) generates `src/exchange.browser.js`.
 
 See the [exchange contract](docs/EXCHANGE.md) and [interface decisions](docs/INTERFACE.md).
 

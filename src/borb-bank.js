@@ -4,7 +4,7 @@
 const {SB1,importSampleBank,importPattern}=StepUpExchange;
 const ROOT='https://mcretro.net/chirp/soundborb/';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id);
-const own=(o,k)=>o&&Object.hasOwn(o,k);
+const own=(o,k)=>o&&Object.prototype.hasOwnProperty.call(o,k);
 const require=(condition,message)=>{if(!condition)throw Error(message);};
 function catalogue(manifest,tags){
   require(manifest?.version===4&&Array.isArray(manifest.clips)&&manifest.clips.length<=4096&&tags?.version===1&&Array.isArray(tags.categories)&&tags.clips&&Object.keys(tags.clips).length===manifest.clips.length,'Invalid SoundBorb catalogue');
@@ -16,7 +16,11 @@ function catalogue(manifest,tags){
     ids.add(id);numbers.add(tag.number);
     if(tag.disposition==='exclude'){require(!tag.categories.length,'Excluded recording has categories');continue;}
     require(tag.categories.length>0&&clip.src==='audio/'+id+'.mp3'&&Number.isFinite(clip.duration)&&clip.duration>0&&clip.duration<=30,'Invalid approved recording');
-    approved.set(id,{id,number:tag.number,duration:clip.duration,name:('#'+String(tag.number).padStart(3,'0')+' - '+tag.categories.join(' / ')).slice(0,80)});
+    const prefix='#'+String(tag.number).padStart(3,'0');
+    const oldName=(prefix+' - '+tag.categories.join(' / ')).slice(0,80);
+    const sound=globalThis.SoundBorbNames?.lookup(id,tag.number);
+    approved.set(id,{id,number:tag.number,duration:clip.duration,name:sound?.name||oldName,
+      aliases:[oldName,prefix+' '+clip.collection,prefix+' '+tag.categories.join(' / ')]});
   }
   require(approved.size>0,'No approved recordings');
   return approved;
@@ -44,12 +48,21 @@ async function bytes(address,limit,signal){
   const result=new Uint8Array(size);let offset=0;for(const c of chunks){result.set(c,offset);offset+=c.length;}return result.buffer;
 }
 async function json(address,signal){return JSON.parse(new TextDecoder().decode(await bytes(address,1048576,signal)));}
+async function loadCatalogue(signal){
+  const [manifest,tags]=await Promise.all([json(SB1.manifest,signal),json(SB1.catalogue,signal)]);
+  return {approved:catalogue(manifest,tags),tags};
+}
 async function prepare({text,pattern,profile,decode,localBytes}){
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
   try{
-    const [manifest,tags]=await Promise.all([json(SB1.manifest,controller.signal),json(SB1.catalogue,controller.signal)]);
-    const approved=catalogue(manifest,tags);
-    let next=pattern;
+    const {approved,tags}=await loadCatalogue(controller.signal);
+    // Refresh legacy automatic labels without changing custom track names.
+    let next=structuredClone(pattern);
+    for(const track of next.tracks){
+      if(track.sample?.source!=='soundborb')continue;
+      const clip=approved.get(track.sample.id);
+      if(clip?.aliases.includes(track.name))track.name=clip.name;
+    }
     if(text!==undefined){const bank=importSampleBank(text,new Set(approved.keys()));next=bankPattern(pattern,bank,approved,profile);}
     const refs=next.tracks.filter(t=>t.type==='sample'&&t.sample.source==='soundborb').map(t=>t.sample);
     if(!refs.length&&text===undefined)throw Error('No SoundBorb references in this pattern.');
@@ -69,5 +82,5 @@ async function prepare({text,pattern,profile,decode,localBytes}){
     return {pattern:next,store,count:refs.length};
   }finally{clearTimeout(timeout);controller.abort();}
 }
-globalThis.StepUpBorb=Object.freeze({catalogue,validateBalanced,key,url,bankPattern,prepare});
+globalThis.StepUpBorb=Object.freeze({catalogue,loadCatalogue,validateBalanced,key,url,bankPattern,prepare});
 })();
