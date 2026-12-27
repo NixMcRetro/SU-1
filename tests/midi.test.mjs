@@ -17,3 +17,13 @@ test('off before repeated on at same tick',()=>{const p=pattern();p.swing=0;p.tr
 test('reject same pitch overlap and channel conflicts',()=>{const p=pattern();p.tracks[0].events[0].gateTicks=300;p.tracks[0].events[1].note=60;assert.throws(()=>exportMidi(p),/Overlapping/);const q=pattern();q.tracks.push({...track(2),channel:1});assert.throws(()=>exportMidi(q),/shared/);});
 test('mute solo zero gain and samples are excluded',()=>{const p=pattern();p.tracks.push({...track(2),mute:true},{...track(3),gain:0},{...track(10),solo:true},{id:'s',name:'Borb',type:'sample',sample:{source:'soundborb',id:'beep-boop-001',profile:'original'},gain:1,pan:0,mute:false,solo:false,events:[{tick:0,velocity:100}]});const r=exportMidi(p);assert.equal(r.notes,2);assert.equal(r.omitted,1);assert.equal(r.percussion,true);assert.equal(decode(r.bytes).filter(e=>(e.status&240)===144).every(e=>e.status===153),true);});
 test('no silent or sample-only MIDI file',()=>{const p=pattern();p.tracks[0].mute=true;assert.throws(()=>exportMidi(p),/No audible MIDI/);});
+test('MIDI skips grey steps and clips the swung note at the active end',()=>{
+  const p=pattern();
+  p.storedTicks=p.lengthTicks;
+  p.lengthTicks=240;
+  p.tracks[0].events.push({...p.tracks[0].events[0],tick:240});
+  const before=structuredClone(p);
+  const notes=decode(exportMidi(p).bytes);
+  assert.deepEqual(notes.filter(e=>e.status===128).map(e=>e.tick),[60,240]);
+  assert.deepEqual(p,before);
+});

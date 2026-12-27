@@ -15,3 +15,32 @@ test('preview bounds dense scores and scheduling windows',()=>{const p=base();p.
 test('resolved one-shot uses sample duration and the same swing clock',()=>{const p=base();p.tracks[0]={id:'t1',name:'Sample',type:'sample',sample:{source:'local',id:'kick'},gain:1,pan:.5,mute:false,solo:false,events:[{tick:120,velocity:80}]};const a={duration:.25};const q=previewPlan(importPattern(JSON.stringify(p)),ref=>ref.id==='kick'?a:null);assert.equal(q.events[0].time,.1875);assert.equal(q.events[0].duration,.25);assert.equal(q.events[0].asset,a);assert.equal(q.events[0].pan,.5);assert.equal(previewWindow(q,2,2.3)[0].time,2.1875);});
 
 test('partition fast short loops over many cycles without duplicate scheduling',()=>{const p=base();p.tempo=300;p.lengthTicks=480;const a=plan(p),hits=[];for(let i=0;i<1000;i++)hits.push(...previewWindow(a,i*.02,(i+1)*.02).map(e=>e.time));assert.equal(hits.length,200);assert.equal(new Set(hits).size,hits.length);assert(hits.every((t,i)=>i===0||t>hits[i-1]));});
+test('short loops skip stored hits and clip sounding gates without changing the saved pattern',()=>{
+  const p=base();
+  p.storedTicks=p.lengthTicks;
+  p.lengthTicks=120;
+  p.tracks[0].events[0].gateTicks=360;
+  const saved=importPattern(JSON.stringify(p));
+  const loop=previewPlan(saved);
+  assert.equal(loop.duration,.125);
+  assert.equal(loop.events.length,1);
+  assert.equal(loop.events[0].duration,.125);
+  assert.deepEqual(previewWindow(loop,0,.5).map(e=>e.time),[0,.125,.25,.375]);
+  assert.deepEqual(saved,p);
+  saved.lengthTicks=saved.storedTicks;
+  delete saved.storedTicks;
+  assert.equal(plan(saved).events.length,2);
+  assert.equal(plan(saved).events[0].duration,.375);
+});
+test('stored steps are bounded and sample generation flags are booleans',()=>{
+  const p=base();
+  p.lengthTicks=120;
+  assert.throws(()=>plan(p));
+  for(const storedTicks of [120,241,7800])assert.throws(()=>plan({...p,storedTicks}));
+  p.storedTicks=1920;
+  p.tracks.push({id:'s',name:'Sample',type:'sample',sample:{source:'local',id:'s'},
+    mute:false,solo:false,gain:1,pan:0,events:[{tick:120,velocity:100,generated:true}]});
+  assert.equal(plan(p).events.length,1);
+  p.tracks[1].events[0].generated='yes';
+  assert.throws(()=>plan(p),/generated/);
+});
