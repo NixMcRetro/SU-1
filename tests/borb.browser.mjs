@@ -58,7 +58,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
     const actualBank={...bank,slots:['chirperzz-048','chirperzz-048',...Array(10).fill(null)]};
     partial=true;await page.locator('#bankFile').setInputFiles(payload(actualBank));await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('HTTP 200'));assert.equal(await page.locator('#lcdEvents').innerText(),'001 EVENTS');
     partial=false;await page.locator('#bankFile').setInputFiles(payload(actualBank));await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('SoundBorb ready'));
-    assert.match(await page.locator('#sampleStatus').innerText(),/#135 - Humans.*1\.\d\d s.*attached/);
+    assert.match(await page.locator('#sampleStatus').innerText(),/#135 Rapid Voice.*1\.\d\d s.*attached/);
     await page.locator('#length').fill('64');await page.locator('#length').press('Tab');
     // A three-second silent lead-in allows for delayed WebKit timer dispatch
     // during audio-context startup without weakening the measurement gates.
