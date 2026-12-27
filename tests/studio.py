@@ -21,13 +21,16 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def recording(route):
-    # Keep the production URL allowlist intact and serve only the four demo clips.
+    # Keep the production URL allowlist intact and serve only the twelve demo clips.
     name = urlparse(route.request.url).path.rsplit('/', 1)[-1]
     root = site / 'chirp/soundborb'
     if name in ('clips.json', 'tags.json'):
         path = root / name
     else:
-        assert name in [f'beep-boop-00{i}.mp3' for i in range(1, 5)]
+        assert name in {clip+'.mp3' for clip in (
+            'beep-boop-004','beep-boop-001','beep-boop-003','beep-boop-002',
+            'beep-boop-013','chips-here-064','chirperz-038','noiezes-009',
+            'chirperzz-033','blerckerz-003','chips-here-040','chirps-sleep-002')}
         path = root / 'audio' / name
     route.fulfill(path=path, headers={'Access-Control-Allow-Origin': '*'})
 
@@ -59,7 +62,7 @@ def run(browser, base, width):
     expect(status).to_contain_text('Press Play')
     expect(page.locator('#master')).to_have_value('100')
     expect(page.locator('#openBank')).to_be_hidden()
-    expect(page.locator('.mms-guide')).to_contain_text('4 pads · 11 hits')
+    expect(page.locator('.mms-guide')).to_contain_text('12 pads · 24 hits')
     if width > 820:
         fields = page.locator('.track-controls :is(input,select):visible').evaluate_all(
             'els => els.map(e => e.getBoundingClientRect().bottom)')
@@ -82,9 +85,15 @@ def run(browser, base, width):
     click('Play / Stop')
     expect(page.locator('#mms .extras button').first).to_contain_text('Stop beat')
     expect(status).to_contain_text('Playing backing')
-    page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===11 && EK1.outputPeak()>0.00001")
+    page.wait_for_function("EK1.state.transport==='midi' && EK1.state.midiNotes===24 && EK1.outputPeak()>0.00001")
     click('Bird Keyboard')
     assert page.evaluate("EK1.state.engine==='soundfont' && EK1.state.transport==='midi'")
+    page.locator('#backingVolume').evaluate("e=>{e.value=0;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+    page.wait_for_timeout(450)
+    assert page.evaluate("EK1.state.transport==='midi' && EK1.outputPeak()<0.00001")
+    page.keyboard.down('z')
+    page.wait_for_function("EK1.outputPeak()>0.00001",timeout=2000)
+    page.keyboard.up('z')
     click('Choose Sounds')
     page.locator('#sb-pads .sb-pad').nth(0).click()
     page.locator('#sb-clips [data-id="beep-boop-001"]').click()
@@ -95,7 +104,7 @@ def run(browser, base, width):
     expect(page.locator('#mms:not([inert])')).to_be_visible()
     expect(page.locator('#trackName')).to_have_value('#001 Beep Boop')
     expect(page.locator('#tempo')).to_have_value('116')
-    assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 4
+    assert len(page.evaluate('StepUpDiagnostics.audibleTracks')) == 12
     click('Edit Sounds')
     expect(page.locator('#sb-pads .sb-pad').first).to_have_attribute('data-clip-id','beep-boop-001')
     click('Play on Keyboard')
@@ -124,6 +133,10 @@ def run(browser, base, width):
     stale.fill('#tempo','118')
     stale.locator('#tempo').blur()
     expect(stale.locator('#mms [role=status]')).to_contain_text('another tab')
+    stale.click('#mms .memory')
+    stale.once('dialog',lambda dialog: dialog.accept())
+    stale.click('.storage [data-delete]')
+    expect(stale.locator('#mms .message')).to_contain_text('another tab')
     stale.close()
     page.reload()
     expect(page.locator('#tempo')).to_have_value('117')
@@ -133,9 +146,13 @@ def run(browser, base, width):
     expect(page.locator('#tempo')).to_have_value('117')
     hits = page.locator('.step[aria-pressed=true]')
     count = hits.count()
-    assert count > 11
+    def cells():
+        return hits.evaluate_all("els=>els.map(e=>[e.dataset.track,e.dataset.step])")
+    first = cells()
+    assert 12 < count < 17
     page.click('#example')
     expect(hits).to_have_count(count)
+    assert cells() != first
     page.click('#mms .memory')
     with page.expect_download() as download:
         click('Export project')
@@ -146,6 +163,19 @@ def run(browser, base, width):
         if old['type'] == 'midi':
             assert old == new
     page.keyboard.press('Escape')
+    # A fresh roll uses every pad and leaves room in the bar. Re-entering
+    # a generated step turns it into a hand-placed hit.
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.click('#clear')
+    page.click('#example')
+    roll = cells()
+    assert len(roll) == len({track for track, step in roll}) == len({step for track, step in roll}) == 12
+    track, step = roll[-1]
+    edited = page.locator(f'.step[data-track="{track}"][data-step="{step}"]')
+    edited.click()
+    edited.click()
+    page.click('#example')
+    expect(edited).to_have_attribute('aria-pressed','true')
     click('Edit Sounds')
     expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(0)
     expect(page.locator('#sb-bank-note')).not_to_contain_text('Only 4')
@@ -155,6 +185,10 @@ def run(browser, base, width):
     page.goto(base+'/projects/su-1/')
     page.click('#example')
     expect(hits).to_have_count(31)
+    midi = cells()
+    page.click('#example')
+    expect(hits).to_have_count(31)
+    assert cells() != midi
     click('Edit Sounds')
     expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(8)
     expect(page.locator('#sb-target option:disabled')).to_have_count(8)
@@ -174,6 +208,63 @@ def run(browser, base, width):
     print('PASS six handoffs, backing, pad swap, portable project, conflict and standalone',width)
 
 
+
+def storage(browser, base):
+    page = browser.new_page(viewport={'width': 390, 'height': 844})
+    url = base+'/projects/su-1/'
+    page.goto(url)
+    page.click('#mms .memory')
+    expiry = page.locator('[data-expiry]')
+    expect(expiry).to_have_value('0')
+    page.fill('#mms input[maxlength]', 'Short stay')
+    expiry.select_option('7')
+    expect(page.locator('#mms .message')).to_have_text('Saved locally')
+    with page.expect_download() as download:
+        page.click('[data-save]')
+    assert 'expiryDays' not in json.loads(download.value.path().read_text())
+    page.reload()
+    page.click('#mms .memory')
+    expect(expiry).to_have_value('7')
+    assert page.locator('#mms dialog').evaluate('d=>d.scrollWidth<=d.clientWidth')
+    # Age only this isolated browser context. Keep a legacy record with no expiry.
+    page.evaluate("""async()=>{
+      const db=await new Promise(r=>{const q=indexedDB.open('McRetro Music Studio');q.onsuccess=()=>r(q.result)});
+      const tx=db.transaction('projects','readwrite'), store=tx.objectStore('projects');
+      const req=store.getAll();
+      req.onsuccess=()=>{
+        const [project]=req.result;
+        const old=Date.now()-8*86400000;
+        store.put({...project,updated:old});
+        store.put({...project,id:'recent',name:'Recent',updated:Date.now()-6*86400000});
+        store.put({...project,id:'legacy',name:'Legacy',updated:old,expiryDays:undefined});
+      };
+      return new Promise(r=>tx.oncomplete=()=>{db.close();r()});
+    }""")
+    page.goto(base+'/projects/ek-1/')
+    page.click('#mms .memory')
+    recent = page.locator('#mms .recent')
+    expect(recent).not_to_contain_text('Short stay')
+    expect(recent).to_contain_text('Legacy')
+    expect(recent).to_contain_text('Recent')
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    recent.locator('[data-delete]').first.click()
+    expect(recent).to_contain_text('Recent')
+    page.once('dialog', lambda dialog: dialog.accept())
+    recent.locator('[data-delete]').first.click()
+    expect(recent).not_to_contain_text('Recent')
+    recent.locator('button').filter(has_text='Legacy').click()
+    page.wait_for_url('**/?mms=legacy')
+    page.click('#mms .memory')
+    expect(expiry).to_have_value('0')
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.click('#mms .storage [data-delete]')
+    page.wait_for_url('**/projects/ek-1/')
+    page.click('#mms .memory')
+    expect(recent).to_be_empty()
+    page.context.close()
+    print('PASS expiry after last edit, legacy storage, local-only settings and confirmed deletion')
+
+
 with TemporaryDirectory() as folder, sync_playwright() as pw:
     root = Path(folder)
     dest = root / 'projects/sb-1'
@@ -191,6 +282,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=folder)) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        storage(browser,'http://127.0.0.1:'+str(server.server_port))
         for width in (375,1280):
             run(browser,'http://127.0.0.1:'+str(server.server_port),width)
         browser.close()
