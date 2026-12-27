@@ -30,3 +30,7 @@ When releasing, include sounds.js, studio.js and studio.css in both runtime mani
 ## SoundBorb Review
 
 The [SoundBorb review handover](https://github.com/NixMcRetro/mcretro.net/blob/main/.github/tools/sound-review/README.md) in the site repository covers offline reviews, catalogue versions and how to apply SoundBorb-review.json across all three instruments. The review file is separate from saved music projects. Keep recording IDs and numbers unchanged.
+
+## Releases
+
+Every SB-1, SU-1 and EK-1 release is final. Use numeric versions such as 1.2.3. Publish the verified package as the latest release and use the same version on McRetro.net.
