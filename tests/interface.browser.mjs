@@ -17,7 +17,7 @@ for(const [name,type] of Object.entries({chromium,firefox,webkit})){
   assert.equal(await page.locator('.step').count(),192);assert.equal(await page.locator('.track-select').count(),12);assert.equal(await page.locator('#lcdEvents').innerText(),'000 EVENTS');await checkLayout();
   assert.equal(await page.locator('#master').inputValue(),'100');
   assert.equal(await page.locator('#masterValue').innerText(),'100%');
-  assert.equal(await page.title(),'StepUp SU-1');
+  assert.equal(await page.title(),'StepUp SU-1 - McRetro Music Studio');
   assert.equal(await page.locator('#reloadBank').innerText(),'RELOAD BORB AUDIO');
   await page.locator('.help summary').click();
   assert.equal(await page.locator('.help summary').innerText(),'Quick Start');
