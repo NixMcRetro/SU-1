@@ -233,7 +233,7 @@ def run(browser, base, width):
     expect(page.locator('#sb-bank-note')).not_to_contain_text('Only 4')
     expect(page.locator('.quick-start li')).to_have_count(3)
 
-    # A standalone MIDI demo still owns its eight rows on return to SB-1.
+    # Assigning sounds to a MIDI sketch keeps the rhythm and opens every pad.
     page.goto(base+'/projects/su-1/')
     page.click('#example')
     expect(hits).to_have_count(31)
@@ -241,16 +241,32 @@ def run(browser, base, width):
     page.click('#example')
     expect(hits).to_have_count(31)
     assert cells() != midi
+    sketch = cells()
     click('Edit Sounds')
-    expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(8)
-    expect(page.locator('#sb-target option:disabled')).to_have_count(8)
-    expect(page.locator('#sb-target')).to_have_value('8')
-    page.click('#sb-randomise')
-    expect(page.locator('#sb-bank-note')).to_contain_text('8 pads are reserved')
-    expect(page.locator('#sb-pads [data-clip-id]')).to_have_count(4)
-    page.select_option('#sb-target', '11')
-    page.click('#sb-assign')
-    expect(page.locator('#sb-target')).to_have_value('8')
+    expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(0)
+    expect(page.locator('#sb-target option:disabled')).to_have_count(0)
+    for index,clip in [(8,'beep-boop-001'),(9,'beep-boop-002')]:
+        page.select_option('#sb-target',str(index))
+        page.click(f'#sb-clips [data-id="{clip}"]')
+        page.click('#sb-assign')
+    expect(page.locator('#sb-pads [data-clip-id]')).to_have_count(12)
+    groups=page.locator('#sb-pads .sb-pad').evaluate_all(
+        "pads=>pads.map(p=>SoundBorbNames.lookup(p.dataset.clipId,Number(p.querySelector('small').dataset.id.slice(1))).group)")
+    assert all(g in ('Clicks','Crunches','Rustles') for i,g in enumerate(groups) if i not in (8,9))
+    page.locator('.mms-guide button').click()
+    page.wait_for_url('**/projects/su-1/**')
+    expect(page.locator('#mms:not([inert])')).to_be_visible()
+    assert cells() == sketch
+    page.click('#example')
+    assert len({row for row,step in cells()}) == 12
+    click('Edit Sounds')
+    for index,clip in [(8,'beep-boop-001'),(9,'beep-boop-002')]:
+        expect(page.locator('#sb-pads .sb-pad').nth(index)).to_have_attribute('data-clip-id',clip)
+    # Hand-entered MIDI stays protected.
+    page.goto(base+'/projects/su-1/')
+    page.locator('.step').first.click()
+    click('Edit Sounds')
+    expect(page.locator('#sb-pads .sb-pad:disabled')).to_have_count(1)
     # Starting at the keyboard works before a kit or pattern exists.
     page.goto(base+'/projects/ek-1/')
     expect(page.locator('#mms:not([inert])')).to_be_visible()
